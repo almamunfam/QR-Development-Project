@@ -36,3 +36,17 @@ td a{color:#0b5ed7;word-break:break-all}
 .modal-card label{text-align:left}
 .modal-card img{width:260px;height:260px;max-width:100%}
 .row{display:flex;gap:10px;justify-content:center;margin-top:12px}
+.statusbar{display:flex;justify-content:space-between;align-items:center;padding:10px 20px}
+.main-tabs{margin:4px 0 14px}
+.folder-tiles{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.tile{padding:8px 12px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;cursor:pointer;font-size:14px}
+.tile.active{background:#0f2a4a;color:#fff}
+.selbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#eef6ff;border-radius:10px;padding:10px;margin:12px 0}
+.pager{display:flex;gap:12px;align-items:center;justify-content:center;margin-top:14px}
+.hint{font-size:12px;color:#667085;font-weight:400}
+.how{margin-top:14px}
+.footer{text-align:center;margin-top:20px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#0f2a4a;color:#fff;padding:10px 18px;border-radius:10px;z-index:20}
+.modal-card{text-align:left;max-width:520px}
+.modal-card img{display:block;margin:0 auto}
+details summary{cursor:pointer;font-weight:600}
