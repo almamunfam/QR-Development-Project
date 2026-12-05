@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dynamic QR Manager — QR Development Project</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">📱 Dynamic QR Manager</div>
+  <div id="userBox" class="hidden">
+    <span id="userEmail"></span>
+    <button id="logoutBtn" class="btn btn-ghost">লগআউট</button>
+  </div>
+</header>
+
+<main class="container">
+
+  <!-- AUTH -->
+  <section id="authView" class="card auth-card">
+    <h1>একটাই QR, ডেস্টিনেশন বদলানো যায়</h1>
+    <p class="muted">QR ছাপানোর পরেও লিংকের আসল ঠিকানা বদলাতে পারবেন। স্ক্যান কতবার হয়েছে, তাও দেখা যাবে।</p>
+    <div class="tabs">
+      <button id="tabLogin" class="tab active">লগইন</button>
+      <button id="tabSignup" class="tab">নতুন অ্যাকাউন্ট</button>
+    </div>
+    <div id="authMsg" class="msg hidden"></div>
+    <form id="authForm">
+      <label id="nameLabel" class="hidden">নাম <input name="name" type="text" placeholder="আপনার নাম"></label>
+      <label>ইমেইল <input name="email" type="email" required placeholder="you@example.com"></label>
+      <label>পাসওয়ার্ড <input name="password" type="password" required minlength="6" placeholder="কমপক্ষে ৬ অক্ষর"></label>
+      <button class="btn btn-primary" type="submit" id="authSubmit">লগইন করুন</button>
+    </form>
+  </section>
+
+  <!-- DASHBOARD -->
+  <section id="dashView" class="hidden">
+    <div class="card">
+      <h2>নতুন QR লিংক বানান</h2>
+      <div class="tabs">
+        <button id="tabSingle" class="tab active">একটা করে</button>
+        <button id="tabBulk" class="tab">একসাথে অনেকগুলো (Bulk)</button>
+      </div>
+      <div id="formMsg" class="msg hidden"></div>
+
+      <form id="createForm">
+        <div class="grid2">
+          <label>লেবেল * <input name="label" required placeholder="যেমন: মেনু, প্রোডাক্ট, বইয়ের অধ্যায়"></label>
+          <label>ফোল্ডার <input name="folder" placeholder="যেমন: Business, History (ঐচ্ছিক)"></label>
+        </div>
+        <label>Destination URL * <input name="destination" required type="url" placeholder="https://your-destination.com/page"></label>
+        <label>Custom alias (ঐচ্ছিক) <input name="alias" placeholder="৫–৪৮ অক্ষর, ছোট হাতের অক্ষর/সংখ্যা/-/_ — খালি রাখলে অটো বানাবে"></label>
+        <button class="btn btn-primary" type="submit">লিংক ও QR বানান</button>
+      </form>
+
+      <form id="bulkForm" class="hidden">
+        <label>প্রতি লাইনে একটা করে — ফরম্যাট: <code>Label | URL</code>
+          <textarea name="text" rows="6" placeholder="অধ্যায় ১ | https://example.com/ch1&#10;অধ্যায় ২ | https://example.com/ch2"></textarea>
+        </label>
+        <label>ফোল্ডার <input name="folder" placeholder="ঐচ্ছিক"></label>
+        <button class="btn btn-primary" type="submit">Bulk বানান</button>
+        <p class="muted small">ভুল URL-এর লাইনগুলো বাদ যাবে। লেবেল না দিলে URL-টাই লেবেল হবে।</p>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="toolbar">
+        <h2>আমার লিংকগুলো</h2>
+        <div class="tools">
+          <input id="searchInput" type="search" placeholder="🔍 লেবেল / URL / alias দিয়ে খুঁজুন">
+          <select id="folderFilter"><option value="">সব ফোল্ডার</option></select>
+          <button id="trashToggle" class="btn btn-ghost">🗑️ Trash দেখুন</button>
+          <button id="exportBtn" class="btn btn-ghost">⬇️ CSV এক্সপোর্ট</button>
+        </div>
+      </div>
+      <div id="listMsg" class="msg hidden"></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>লিংক</th><th>লেবেল</th><th>Destination</th><th>ফোল্ডার</th><th>স্ক্যান</th><th>তৈরি</th><th>অ্যাকশন</th></tr></thead>
+          <tbody id="linksBody"></tbody>
+        </table>
+      </div>
+      <p id="emptyMsg" class="muted hidden">এখনো কোনো লিংক নেই। উপরে ফরম দিয়ে প্রথম লিংকটি বানান।</p>
+    </div>
+  </section>
+</main>
+
+<!-- QR modal -->
+<div id="qrModal" class="modal hidden">
+  <div class="modal-card">
+    <button id="qrClose" class="btn btn-ghost">✕ বন্ধ</button>
+    <h3 id="qrTitle"></h3>
+    <img id="qrImg" alt="QR code">
+    <p id="qrUrl" class="muted small"></p>
+    <div class="row">
+      <a id="qrPng" class="btn btn-primary" download>PNG ডাউনলোড</a>
+      <a id="qrSvg" class="btn btn-ghost" download>SVG ডাউনলোড</a>
+    </div>
+  </div>
+</div>
+
+<!-- Edit modal -->
+<div id="editModal" class="modal hidden">
+  <div class="modal-card">
+    <button id="editClose" class="btn btn-ghost">✕ বন্ধ</button>
+    <h3>Destination বদলান</h3>
+    <p class="muted small">Alias আর QR একই থাকবে, শুধু আসল ঠিকানাটা বদলাবে।</p>
+    <div id="editMsg" class="msg hidden"></div>
+    <form id="editForm">
+      <input type="hidden" name="id">
+      <label>লেবেল <input name="label" required></label>
+      <label>Destination URL * <input name="destination" required type="url"></label>
+      <label>ফোল্ডার <input name="folder"></label>
+      <button class="btn btn-primary" type="submit">সেভ করুন</button>
+    </form>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
