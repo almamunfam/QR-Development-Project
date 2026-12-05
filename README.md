@@ -1,77 +1,117 @@
-# Dynamic QR Manager — QR Development Project
+# Dynamic QR Manager — QR Development Project (v2, modular)
 
 লগইনসহ Dynamic QR ম্যানেজমেন্ট সিস্টেম। Favorite Web-এর Dynamic QR & Links-এর মতো — শুধু QR ম্যানেজমেন্ট অংশটুকু।
 
 **মূল ধারণা:** একটাই QR, ডেস্টিনেশন বদলানো যায়। প্রতিটি QR একটি ছোট লিংকের (`/r/<alias>`) দিকে যায়। পরে ওই লিংকের আসল ঠিকানা বদলে দিলে QR আবার ছাপাতে হয় না। স্ক্যান করলে কাউন্ট বাড়ে।
 
-## যা যা আছে (v1)
+## যা যা আছে (v2)
 
-1. **সাইনআপ / লগইন / লগআউট** — ইমেইল + পাসওয়ার্ড, পাসওয়ার্ড bcrypt দিয়ে হ্যাশ করা হয়। লগইন ছাড়া ড্যাশবোর্ড দেখা যায় না। প্রত্যেক ব্যবহারকারী শুধু নিজের লিংক দেখে।
-2. **একটা করে লিংক বানানো** — লেবেল, Destination URL, ফোল্ডার, Custom alias (ঐচ্ছিক, ৫–৪৮ অক্ষর, ছোট হাতের অক্ষর/সংখ্যা/`-`/`_`)। খালি রাখলে অটো alias বানাবে। Short link: `http://localhost:3000/r/<alias>`
-3. **Redirect** — `GET /r/:alias` স্ক্যান কাউন্ট বাড়িয়ে ৩০২ রিডাইরেক্ট করে আসল ঠিকানায়। না পেলে বাংলায় ৪০৪ পেজ দেখায়।
-4. **আমার লিংকগুলো** — টেবিলে লিংক (কপি বোতামসহ), লেবেল, Destination, ফোল্ডার, স্ক্যান সংখ্যা, তৈরির তারিখ।
-5. **Destination এডিট** — alias আর QR একই থাকে, শুধু আসল ঠিকানা বদলায়।
-6. **Trash** — মুছলে প্রথমে Trash-এ যায়, সেখান থেকে Restore বা চিরতরে মুছে ফেলা যায়।
-7. **সার্চ** — লেবেল / URL / alias দিয়ে খোঁজা যায়।
-8. **Bulk create** — টেক্সট বক্সে প্রতি লাইনে `Label | URL` লিখে অনেকগুলো একসাথে বানানো যায়।
-9. **ফোল্ডার** — বানানোর সময় ফোল্ডারের নাম দেওয়া যায়, ড্যাশবোর্ডে ফোল্ডার দিয়ে ফিল্টার করা যায়।
-10. **CSV এক্সপোর্ট** — নিজের সব লিংক CSV ফাইলে ডাউনলোড করা যায়।
-11. **QR ডাউনলোড** — প্রতিটি লিংকের QR PNG ও SVG ডাউনলোড করা যায়, QR প্রিভিউ দেখা যায়।
+1. **সাইনআপ / লগইন / লগআউট** — ইমেইল + পাসওয়ার্ড, bcrypt হ্যাশ। প্রত্যেক ব্যবহারকারী শুধু নিজের লিংক দেখে। নতুন সব অ্যাকাউন্ট Free প্ল্যানে শুরু হয়।
+2. **ট্যাব:** My links, Trash, Create QR & link, Bulk create।
+3. **একটা করে লিংক বানানো** — Save in folder (ডিফল্ট Root), Label (placeholder "Menu, product, event..."), Destination URL (placeholder "https://your-destination.com/page"), Custom alias (ঐচ্ছিক, ৫–৪৮ ছোট হাতের অক্ষর/সংখ্যা/-/_; খালি রাখলে English লেবেল clean slug হয়, অন্য লেবেলে random code হয়)। বোতাম "Create link & QR"। "How dynamic links work" অংশে লেখা আছে: "Print once and update the destination later. Your QR uses a stable link. Safe URLs are ready automatically; Manual approval mode sends every URL to review. Redirects follow Free, Digital Standard or QR VIP allowances. Adult, malicious and disguised shortener URLs are not allowed."
+4. **Bulk create** — প্রতি লাইনে `title,destination,slug` (কমা বা ট্যাব দিয়ে), সর্বোচ্চ ১০০ লাইন। ডুপ্লিকেট label+destination বাদ যায়, ডুপ্লিকেট alias বাদ যায়। Sample CSV, Clear form, Create links বোতাম।
+5. **CSV Upload (Bulk-এ)** — `.csv` ফাইল আপলোড করুন (কলাম `title,destination,slug`, হেডার লাইন ঐচ্ছিক), এক ক্লিকে Generate — সব লিংক একসাথে বানাবে। ফলাফলে দেখাবে কতটা বানানো হয়েছে, কতটা ডুপ্লিকেট বাদ গেছে, কতটা লাইন ভুল ছিল (লাইন নম্বরসহ)। একই ফোল্ডার সিলেক্টর, একই নিয়ম।
+6. **My links টেবিল** — "My links <সংখ্যা>", কলাম: checkbox, Link, Destination, Availability, Scans, Actions। প্রতি পেজে ১০০টা, Page X of Y, Previous/Next। সার্চ "Search label or alias" (লেবেল/alias দিয়ে খোঁজে)।
+7. **ফোল্ডার** — ফোল্ডার টাইল (সংখ্যাসহ), "Find a folder..." ফিল্টার, Browse folders, Download folder (PNG ZIP / SVG ZIP), Rename, Delete, + New folder। Rename করলে সব জায়গায় নাম বদলায়, লিংকের short URL একই থাকে। Delete করলে ফোল্ডার আর তার লিংক ৩০ দিন Trash-এ থাকে, QR রিডাইরেক্ট থেমে যায়; Restore করলে একই URL-সহ ফিরে আসে।
+8. **সারি অ্যাকশন** — Copy (toast "Dynamic URL copied."), QR preview ডায়ালগ ("QR preview - {Label}", "Scan with any camera to test this link.", Copy dynamic link, Download PNG, Download SVG, View link, Close), Edit ডায়ালগ (alias বদলানো যায় — "The QR stays the same, but the link text changes.", লাইভ short-URL প্রিভিউ, Label, Destination, Folder, Save changes, Cancel, Move to Trash), Download QR PNG, Delete (Trash-এ যায়)।
+9. **Trash** — "Restore or permanently delete trashed links and folders." ৩০ দিনের মধ্যে Restore করা যায়, Restore করলে QR রিডাইরেক্টও ফিরে আসে। খালি থাকলে "Trash is empty." সিলেকশন বারে Restore, Delete permanently, Clear।
+10. **Bulk সিলেকশন বার** — "N item selected": Move to folder, Delete, Clear, Export CSV, QR ZIP SVG, QR ZIP PNG, Download selected QR PNG। Move ডায়ালগ: "Moving a link changes where it is listed. The QR code stays the same."
+11. **Scans** — শুধু Scans কলামে সংখ্যা। কোনো অ্যানালিটিক্স পেজ নেই (v2-তে ইচ্ছা করে বানানো হয়নি)।
+12. **Availability** — Available / Waiting for review। হেডারে "Account refreshed. Safe URLs are ready immediately." + Refresh বোতাম।
+13. **Your plan & access ডায়ালগ** — বর্তমান প্ল্যান, ব্যবহার "X / limit stored links (active + Trash)", প্ল্যান তুলনা টেবিল, QR VIP বক্স "৳2,000 for 30 days"। v2-তে কোনো পেমেন্ট নেই — Get QR VIP / Manage Digital membership বোতাম শুধু প্ল্যান ফিল্ড বদলায় (ডেমো)।
+14. **CSV এক্সপোর্ট** — কলাম ঠিক import ফরম্যাটের মতো: `title,destination,slug` (+ folder, scans, availability, createdAt)। এক্সপোর্ট করা CSV আবার import করা যায়।
+15. **ফুটার:** "Private account workspace - plan allowance checked on every redirect - download SVG or PNG"
+
+## প্ল্যান লিমিট (শুধু src/plans.js-এ — আর কোথাও লিমিট লেখা নেই)
+
+|  | Free | Digital Standard | QR VIP |
+|---|---|---|---|
+| Stored links | 10 | 1,000 | Unlimited |
+| Redirects / month | 300 | Unlimited | Unlimited |
+| Bulk creation | Not allowed | Included | Included |
+| Custom alias | Random only | Included | Included |
+| Folders | No folders | Included | Included |
+| Manual approval | Required | Safe URLs only | Safe URLs only |
+| QR download | PNG only | PNG+SVG | PNG+SVG |
+| Daily cap | 10 | No daily cap | No daily cap |
+
+QR VIP হলো add-on, ৩০ দিনের জন্য ৳২,০০০ — Digital Standard থাকলে তবেই নেওয়া যায় (অরিজিনাল সাইটের নিয়ম)।
 
 ## টেকনোলজি
 
-- Node.js v24 + Express (একটাই `server.js`)
-- স্টোরেজ: `data/` ফোল্ডারে JSON ফাইল (`users.json`, `links.json`) — কোনো ডাটাবেজ ইন্সটল লাগে না
-- `bcryptjs` (পাসওয়ার্ড হ্যাশ), `express-session` (লগইন সেশন), `qrcode` (QR বানানো)
+- Node.js v24 + Express
+- স্টোরেজ: `data/` ফোল্ডারে JSON ফাইল (`users.json`, `links.json`, `folders.json`, `stats.json`) — কোনো ডাটাবেজ ইন্সটল লাগে না
+- `bcryptjs`, `express-session`, `qrcode`, `archiver` (QR ZIP), `multer` (CSV আপলোড)
 - ফ্রন্টএন্ড: `public/`-এ সাধারণ HTML / CSS / JS, মোবাইল-বান্ধব, বাংলা লেবেল
 
-## প্রজেক্টের গঠন
+## প্রজেক্টের গঠন (v2 — modular)
 
 ```
 QR-Development-Project/
-├── server.js          # সব API + redirect + সার্ভার
-├── package.json       # npm start -> node server.js
+├── server.js              # পাতলা এন্ট্রি: কনফিগ লোড, রাউটার মাউন্ট, সার্ভার চালু
+├── package.json           # npm start -> node server.js
+├── src/
+│   ├── config.js          # পোর্ট, সেশন সিক্রেট, পেজ সাইজ, bulk লিমিট
+│   ├── store.js           # JSON ফাইল স্টোর (users/links/folders/stats)
+│   ├── auth.js            # সাইনআপ/লগইন/লগআউট/বর্তমান ব্যবহারকারী
+│   ├── plans.js           # ★ প্ল্যান লিমিট — শুধু এই ফাইলে
+│   ├── links.js           # ★ QR কোর: slug নিয়ম, ডুপ্লিকেট, bulk ইঞ্জিন
+│   ├── validate.js        # URL safety stub (ব্লকলিস্ট)
+│   ├── qr.js              # QR PNG 512x512 + SVG বানানো
+│   └── routes/
+│       ├── auth.js        # /api/auth/*
+│       ├── links.js       # /api/links/* (CRUD, সার্চ, পেজিনেশন, CSV এক্সপোর্ট)
+│       ├── folders.js     # /api/folders/*
+│       ├── bulk.js        # /api/links/bulk/* (paste + CSV upload)
+│       ├── qr.js          # /api/links/:id/qr.*, /api/qr-zip, /api/folders/:name/zip
+│       ├── redirect.js    # /r/:alias (স্ক্যান কাউন্ট + 302)
+│       └── plans.js       # /api/plans/* (তথ্য + প্ল্যান বদলানো)
 ├── public/
-│   ├── index.html     # লগইন + ড্যাশবোর্ড
+│   ├── index.html         # লগইন + ৪ ট্যাবের ড্যাশবোর্ড + সব ডায়ালগ
 │   ├── style.css
 │   └── app.js
 ├── data/
-│   ├── users.json     # (অটো তৈরি হয়, Git-এ যাবে না)
-│   └── links.json     # (অটো তৈরি হয়, Git-এ যাবে না)
+│   ├── users.json         # (অটো তৈরি হয়, Git-এ যাবে না)
+│   ├── links.json
+│   ├── folders.json
+│   └── stats.json         # দৈনিক/মাসিক রিডাইরেক্ট কাউন্ট
 ├── .gitignore
 └── README.md
 ```
 
+## ভবিষ্যতে নতুন ফিচার যোগ করতে হলে (QR কোরে হাত না দিয়ে)
+
+১. নতুন ফাইল বানান: `src/<feature>.js` (নিয়ম/লজিক) + `src/routes/<feature>.js` (শুধু রাউটার, লজিক নয়)
+২. `server.js`-এ এক লাইন যোগ করুন: `app.use('/api/<feature>', require('./src/routes/<feature>'));`
+৩. `public/app.js`-এ নতুন ট্যাব/বোতাম যোগ করুন
+৪. প্ল্যান লিমিট লাগলে `src/plans.js`-এ যোগ করুন — অন্য কোনো ফাইলে লিমিট লিখবেন না
+
+উদাহরণ: অ্যানালিটিক্স যোগ করতে হলে `src/analytics.js` + `src/routes/analytics.js` বানান, `src/links.js` ছোঁবেন না।
+
 ## Windows-এ চালানো (VS Code)
 
 ১. VS Code-এ রিপোজিটরি ফোল্ডারটি খুলুন।
-২. Terminal খুলুন (`Ctrl + `` `) এবং লিখুন:
+২. Terminal খুলুন (`Ctrl + `` `) — PowerShell-এ `npm` না চললে Command Prompt প্রোফাইলে যান, অথবা `npm.cmd` লিখুন।
+৩. লিখুন:
    ```
    npm install
    npm start
    ```
-   দেখবেন: `Dynamic QR Manager চলছে: http://localhost:3000`
-৩. ব্রাউজারে যান: http://localhost:3000
-৪. **নতুন অ্যাকাউন্ট** ট্যাবে ইমেইল + পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর) দিয়ে সাইনআপ করুন।
-৫. লেবেল + Destination URL দিয়ে প্রথম লিংক বানান, যেমন:
-   - লেবেল: `অধ্যায় ১`
-   - Destination: `https://example.com/ch1`
-   - Alias: `ch-1` (ঐচ্ছিক)
-৬. Short link-টি কপি করে নতুন ট্যাবে খুলুন — সেটি আসল ঠিকানায় নিয়ে যাবে, আর স্ক্যান কাউন্ট ১ বাড়বে। QR PNG ডাউনলোড করে ফোন দিয়ে স্ক্যান করেও পরীক্ষা করতে পারেন।
-৭. Destination বদলাতে **এডিট** চাপুন — QR বা লিংক বদলাবে না, শুধু ঠিকানা বদলাবে।
+   দেখবেন: `Dynamic QR Manager v2 চলছে: http://localhost:3000`
+৪. ব্রাউজারে যান: http://localhost:3000
+৫. **নতুন অ্যাকাউন্ট** ট্যাবে সাইনআপ করুন (ইমেইল + পাসওয়ার্ড, কমপক্ষে ৬ অক্ষর)। নতুন অ্যাকাউন্ট Free প্ল্যানে শুরু হয়।
+৬. Create ট্যাবে প্রথম লিংক বানান, যেমন লেবেল `অধ্যায় ১`, Destination `https://example.com/ch1`। Short link খুললে আসল ঠিকানায় যাবে, স্ক্যান ১ বাড়বে।
+৭. Bulk ট্যাবে CSV আপলোড করে পরীক্ষা করতে পারেন (Sample CSV বোতামে নমুনা পাবেন)।
 
 > সার্ভার বন্ধ করতে Terminal-এ `Ctrl + C` চাপুন। আবার চালাতে `npm start`।
 
-## GitHub-এ পাঠানো (VS Code থেকে)
-
-১. VS Code-এর Source Control আইকনে যান।
-২. সব ফাইলে `+` (Stage) চাপুন, কমিট মেসেজ লিখুন, যেমন `Dynamic QR Manager v1`, তারপর Commit চাপুন।
-৩. Push চাপুন — কোড https://github.com/almamunfam/QR-Development-Project -এ উঠে যাবে।
-
-> `node_modules/` আর `data/*.json` Git-এ যাবে না (`.gitignore`-এ আছে)। অন্য পিসিতে চালাতে হলে শুধু `npm install` করে নিলেই হবে, ডাটা নতুন করে তৈরি হবে।
-
-## সীমাবদ্ধতা (v1)
+## সীমাবদ্ধতা (v2)
 
 - লগইন সেশন মেমরিতে থাকে, সার্ভার রিস্টার্ট করলে লগইন আবার করতে হবে (লিংক আর অ্যাকাউন্ট JSON ফাইলে সেভ থাকে, হারাবে না)।
 - Short link `localhost:3000`-এ চলে — ইন্টারনেটে সবাইকে দিতে হলে পরে ngrok বা হোস্টিং লাগবে।
-- কোনো প্ল্যান / পেমেন্ট সিস্টেম নেই — সব ব্যবহারকারীর জন্য সব ফিচার খোলা।
+- কোনো পেমেন্ট সিস্টেম নেই — প্ল্যান বদলানো ডেমো হিসেবে কাজ করে।
+- Scans শুধু সংখ্যা — কোনো অ্যানালিটিক্স পেজ নেই।
+
+## যা যাচাই করা যায়নি (অরিজিনাল সাইট থেকে)
+
+রিয়েল ডাটা না বদলে এগুলো দেখা যায়নি, তাই v2-তে যুক্তিসঙ্গত অনুমান ব্যবহার করা হয়েছে: CSV এক্সপোর্টের ঠিক কলামগুলো, ZIP ফাইলের ভেতরের নাম/গঠন, একটা লিংক Delete করার কনফার্মেশন লেখা, Trash থেকে Restore-এর কনফার্মেশন লেখা।
