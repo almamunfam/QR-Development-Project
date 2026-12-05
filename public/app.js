@@ -1,184 +1,269 @@
-// Dynamic QR Manager — frontend
+// Dynamic QR Manager v2 — frontend (tabs, folders, trash, bulk, CSV import, plans)
 const $ = s => document.querySelector(s);
-let mode = 'login'; // login | signup
-let inTrash = false;
-let currentLinks = [];
+const $$ = s => document.querySelectorAll(s);
+let mode = 'login', view = 'my', inTrashView = false;
+let currentLinks = [], trashLinks = [], folders = [], selected = new Set(), trashSelected = new Set();
+let page = 1, totalPages = 1, totalLinks = 0, currentFolder = '', currentPlan = 'free';
 
-function showMsg(el, text, kind) {
-  el.textContent = text; el.className = 'msg' + (kind ? ' ' + kind : ''); el.classList.remove('hidden');
-}
-function hideMsg(el) { el.classList.add('hidden'); }
-
-async function api(path, opts = {}) {
-  const r = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...opts });
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error || 'কিছু একটা ভুল হয়েছে।');
+function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function showMsg(el,t,k){el.textContent=t;el.className='msg'+(k?' '+k:'');el.classList.remove('hidden');}
+function hideMsg(el){el.classList.add('hidden');}
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.remove('hidden');setTimeout(()=>e.classList.add('hidden'),2500);}
+async function api(path, opts={}){
+  const r=await fetch(path,{headers:{'Content-Type':'application/json'},...opts});
+  const data=await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(data.error||'কিছু একটা ভুল হয়েছে।');
   return data;
 }
+function openModal(id){$('#'+id).classList.remove('hidden');}
+function closeModal(id){$('#'+id).classList.add('hidden');}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-close]');if(b)closeModal(b.dataset.close);});
 
 // ---- Auth ----
-function setMode(m) {
-  mode = m;
-  $('#tabLogin').classList.toggle('active', m === 'login');
-  $('#tabSignup').classList.toggle('active', m === 'signup');
-  $('#nameLabel').classList.toggle('hidden', m === 'login');
-  $('#authSubmit').textContent = m === 'login' ? 'লগইন করুন' : 'অ্যাকাউন্ট বানান';
+function setMode(m){mode=m;$('#tabLogin').classList.toggle('active',m==='login');$('#tabSignup').classList.toggle('active',m==='signup');$('#nameLabel').classList.toggle('hidden',m==='login');$('#authSubmit').textContent=m==='login'?'লগইন করুন':'অ্যাকাউন্ট বানান';}
+$('#tabLogin').onclick=()=>setMode('login');
+$('#tabSignup').onclick=()=>setMode('signup');
+$('#authForm').onsubmit=async e=>{
+  e.preventDefault();const fd=new FormData(e.target);
+  const body={email:fd.get('email'),password:fd.get('password')};
+  if(mode==='signup')body.name=fd.get('name');
+  try{const d=await api(mode==='login'?'/api/auth/login':'/api/auth/signup',{method:'POST',body:JSON.stringify(body)});showMsg($('#authMsg'),'স্বাগতম, '+(d.user.name||d.user.email)+'!','ok');await loadMe();}
+  catch(err){showMsg($('#authMsg'),err.message,'error');}
+};
+$('#logoutBtn').onclick=async()=>{await fetch('/api/auth/logout',{method:'POST'});location.reload();};
+$('#refreshBtn').onclick=async()=>{await loadFolders();await loadLinks();await loadTrash();toast('Account refreshed. Safe URLs are ready immediately.');};
+
+async function loadMe(){
+  try{
+    const d=await api('/api/auth/me');currentPlan=d.user.plan||'free';
+    $('#userEmail').textContent=d.user.email+' ('+(currentPlan==='standard'?'Digital Standard':currentPlan==='vip'?'QR VIP':'Free')+')';
+    $('#userBox').classList.remove('hidden');$('#authView').classList.add('hidden');$('#dashView').classList.remove('hidden');
+    await loadFolders();await loadLinks();await loadTrash();
+  }catch{$('#authView').classList.remove('hidden');$('#dashView').classList.add('hidden');}
 }
-$('#tabLogin').onclick = () => setMode('login');
-$('#tabSignup').onclick = () => setMode('signup');
 
-$('#authForm').onsubmit = async e => {
-  e.preventDefault();
-  const fd = new FormData(e.target);
-  const body = { email: fd.get('email'), password: fd.get('password') };
-  if (mode === 'signup') body.name = fd.get('name');
-  try {
-    const d = await api(mode === 'login' ? '/api/auth/login' : '/api/auth/signup',
-      { method: 'POST', body: JSON.stringify(body) });
-    showMsg($('#authMsg'), 'স্বাগতম, ' + (d.user.name || d.user.email) + '!', 'ok');
-    await loadMe();
-  } catch (err) { showMsg($('#authMsg'), err.message, 'error'); }
+// ---- Tabs ----
+$$('.main-tabs .tab').forEach(b=>b.onclick=()=>{
+  $$('.main-tabs .tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');
+  view=b.dataset.view;
+  ['my','trash','create','bulk'].forEach(v=>$('#view-'+v).classList.toggle('hidden',v!==view));
+  if(view==='my')loadLinks(); if(view==='trash')loadTrash();
+});
+
+// ---- Folders ----
+async function loadFolders(){
+  const d=await api('/api/folders');folders=d.folders;
+  const opts='<option value="">Root - no folder</option>'+folders.map(f=>`<option value="${esc(f.name)}">${esc(f.name)}</option>`).join('');
+  ['#createFolder','#bulkFolder','#editFolder','#moveFolder'].forEach(s=>{const el=$(s);if(el)el.innerHTML=opts;});
+  const sel=$('#folderFilter');sel.innerHTML='<option value="">Browse folders — All</option><option value="">Root (0)</option>'+folders.map(f=>`<option value="${esc(f.name)}">${esc(f.name)}</option>`).join('');
+  // tiles with counts
+  const tiles=[`<span class="tile ${currentFolder===''?'active':''}" data-f="">Root (${d.rootCount})</span>`]
+    .concat(folders.map(f=>`<span class="tile ${currentFolder===f.name?'active':''}" data-f="${esc(f.name)}">${esc(f.name)} (${f.count})</span>`));
+  $('#folderTiles').innerHTML=tiles.join('');
+  $$('#folderTiles .tile').forEach(t=>t.onclick=()=>{currentFolder=t.dataset.f;page=1;loadFolders();loadLinks();});
+  // trashed folders list
+  $('#trashedFolders').innerHTML=d.trashed.length?'<h3>Trashed folders</h3>'+d.trashed.map(f=>`<p>${esc(f.name)} <button class="btn" onclick="restoreFolder('${f.id}')">Restore</button> <button class="btn btn-danger" onclick="permFolder('${f.id}')">Delete permanently</button></p>`).join(''):'';
+}
+$('#folderSearch').oninput=e=>{
+  const q=e.target.value.toLowerCase();
+  $$('#folderTiles .tile').forEach(t=>t.style.display=t.textContent.toLowerCase().includes(q)?'':'none');
+};
+$('#folderFilter').onchange=e=>{currentFolder=e.target.value;page=1;loadFolders();loadLinks();};
+$('#newFolderBtn').onclick=()=>openModal('folderModal');
+$('#folderForm').onsubmit=async e=>{
+  e.preventDefault();const fd=new FormData(e.target);
+  try{await api('/api/folders',{method:'POST',body:JSON.stringify({name:fd.get('name')})});closeModal('folderModal');e.target.reset();await loadFolders();toast('Folder saved.');}
+  catch(err){showMsg($('#folderMsg'),err.message,'error');}
+};
+$('#renameFolderBtn').onclick=()=>{
+  if(!currentFolder)return alert('Rename করতে একটা ফোল্ডার সিলেক্ট করুন।');
+  const f=folders.find(x=>x.name===currentFolder);if(!f)return;
+  $('#renameForm').name.value=f.name;$('#renameForm').dataset.id=f.id;openModal('renameModal');
+};
+$('#renameForm').onsubmit=async e=>{
+  e.preventDefault();const fd=new FormData(e.target);
+  try{await api('/api/folders/'+e.target.dataset.id,{method:'PUT',body:JSON.stringify({name:fd.get('name')})});closeModal('renameModal');currentFolder=fd.get('name');await loadFolders();await loadLinks();}
+  catch(err){showMsg($('#renameMsg'),err.message,'error');}
+};
+$('#deleteFolderBtn').onclick=()=>{
+  if(!currentFolder)return alert('Delete করতে একটা ফোল্ডার সিলেক্ট করুন।');
+  openModal('delFolderModal');
+};
+$('#confirmDelFolder').onclick=async()=>{
+  const f=folders.find(x=>x.name===currentFolder);if(!f)return;
+  await api('/api/folders/'+f.id,{method:'DELETE'});closeModal('delFolderModal');currentFolder='';page=1;await loadFolders();await loadLinks();await loadTrash();
+};
+window.restoreFolder=async id=>{await api('/api/folders/'+id+'/restore',{method:'POST'});await loadFolders();await loadTrash();};
+window.permFolder=async id=>{if(!confirm('চিরতরে মুছে ফেলবেন?'))return;await api('/api/folders/'+id+'/permanent',{method:'DELETE'});await loadFolders();await loadTrash();};
+$('#folderDownload').onchange=e=>{
+  const fmt=e.target.value;if(!fmt)return;
+  window.location='/api/folders/'+encodeURIComponent(currentFolder)+'/zip?format='+fmt;e.target.value='';
 };
 
-$('#logoutBtn').onclick = async () => {
-  await fetch('/api/auth/logout', { method: 'POST' });
-  location.reload();
+// ---- Create single ----
+$('#createForm').onsubmit=async e=>{
+  e.preventDefault();const fd=new FormData(e.target);
+  try{
+    const d=await api('/api/links',{method:'POST',body:JSON.stringify(Object.fromEntries(fd))});
+    showMsg($('#formMsg'),'হয়ে গেছে! Short link: '+d.link.shortUrl,'ok');
+    e.target.reset();await loadFolders();await loadLinks();
+  }catch(err){showMsg($('#formMsg'),err.message,'error');}
 };
 
-async function loadMe() {
-  try {
-    const d = await api('/api/auth/me');
-    $('#userEmail').textContent = d.user.email;
-    $('#userBox').classList.remove('hidden');
-    $('#authView').classList.add('hidden');
-    $('#dashView').classList.remove('hidden');
-    await loadFolders(); await loadLinks();
-  } catch {
-    $('#authView').classList.remove('hidden');
-    $('#dashView').classList.add('hidden');
+// ---- Bulk paste + CSV import ----
+$('#sampleBtn').onclick=async()=>{window.location='/api/links/bulk/sample';};
+$('#clearBulkBtn').onclick=()=>{$('#bulkForm').reset();hideMsg($('#bulkMsg'));};
+$('#bulkForm').onsubmit=async e=>{
+  e.preventDefault();const fd=new FormData(e.target);
+  try{
+    const d=await api('/api/links/bulk',{method:'POST',body:JSON.stringify({text:fd.get('text'),folder:fd.get('folder')})});
+    showMsg($('#bulkMsg'),`${d.created}টি বানানো হয়েছে, ${d.skippedDuplicates}টি ডুপ্লিকেট বাদ গেছে, ${d.invalid.length}টি লাইন ভুল ছিল।`,'ok');
+    e.target.reset();await loadFolders();await loadLinks();
+  }catch(err){showMsg($('#bulkMsg'),err.message,'error');}
+};
+$('#csvUploadBtn').onclick=async()=>{
+  const file=$('#csvFile').files[0];
+  if(!file)return showMsg($('#csvResult'),'একটা .csv ফাইল সিলেক্ট করুন।','error');
+  const fd=new FormData();fd.append('file',file);fd.append('folder',$('#bulkFolder').value);
+  try{
+    const r=await fetch('/api/links/bulk/upload',{method:'POST',body:fd});
+    const d=await r.json();if(!r.ok)throw new Error(d.error||'আপলোড হয়নি।');
+    let html=`<b>${esc(d.summary||'')}</b>`;
+    if(d.invalid&&d.invalid.length)html+='<br>ভুল লাইন:<br>'+d.invalid.map(x=>`লাইন ${x.lineNo}: ${esc(x.error)}`).join('<br>');
+    showMsg($('#csvResult'),'', 'ok');$('#csvResult').innerHTML=html;
+    await loadFolders();await loadLinks();
+  }catch(err){showMsg($('#csvResult'),err.message,'error');}
+};
+
+// ---- My links list ----
+async function loadLinks(){
+  const q=new URLSearchParams({search:$('#searchInput').value,folder:currentFolder,trash:'0',page:String(page)});
+  const d=await api('/api/links?'+q);
+  currentLinks=d.links;totalLinks=d.total;totalPages=d.pages;page=d.page;
+  $('#myHeading').textContent=`My links ${d.total}`;
+  $('#pageInfo').textContent=`Page ${d.page} of ${d.pages}`;
+  $('#emptyMsg').classList.toggle('hidden',d.links.length>0);
+  $('#linksBody').innerHTML=d.links.map(l=>rowHtml(l,false)).join('');
+  updateSelBar();
+}
+function rowHtml(l,trash){
+  return `<tr>
+    <td><input type="checkbox" class="rowSel" data-id="${l.id}" data-trash="${trash?1:0}" ${ (trash?trashSelected:selected).has(l.id)?'checked':''}></td>
+    <td><a href="${l.shortUrl}" target="_blank" rel="noopener">${l.shortUrl}</a><br><small>${esc(l.label)}</small><br>
+      <button class="btn" onclick="copyLink('${l.shortUrl}')">📋 Copy</button></td>
+    <td><a href="${esc(l.destination)}" target="_blank" rel="noopener">${esc(l.destination)}</a></td>
+    <td>${esc(l.availability||'Available')}</td>
+    <td><b>${l.scans}</b></td>
+    <td><div class="actions">
+    ${trash
+      ? `<button class="btn" onclick="restoreLink('${l.id}')">↩️ Restore</button><button class="btn btn-danger" onclick="permanentDelete('${l.id}')">চিরতরে মুছুন</button>`
+      : `<button class="btn" onclick="showQR('${l.id}')">QR দেখুন</button><button class="btn" onclick="editLink('${l.id}')">✏️ Edit</button><a class="btn" href="/api/links/${l.id}/qr.png" download>PNG</a><a class="btn" href="/api/links/${l.id}/qr.svg" download>SVG</a><button class="btn btn-danger" onclick="trashLink('${l.id}')">🗑️ Delete</button>`}
+    </div></td></tr>`;
+}
+document.addEventListener('change',e=>{
+  if(e.target.classList.contains('rowSel')){
+    const set=e.target.dataset.trash==='1'?trashSelected:selected;
+    e.target.checked?set.add(e.target.dataset.id):set.delete(e.target.dataset.id);
+    updateSelBar();
   }
+});
+$('#selectAll').onchange=e=>{
+  selected=new Set(e.target.checked?currentLinks.map(l=>l.id):[]);loadLinks();
+};
+$('#trashSelectAll').onchange=e=>{
+  trashSelected=new Set(e.target.checked?trashLinks.map(l=>l.id):[]);loadTrash();
+};
+function updateSelBar(){
+  const bar=$('#selBar');bar.classList.toggle('hidden',selected.size===0);
+  $('#selCount').textContent=`${selected.size} item selected`;
+  const tb=$('#trashSelBar');tb.classList.toggle('hidden',trashSelected.size===0);
+  $('#trashSelCount').textContent=`${trashSelected.size} trashed item selected`;
 }
-
-// ---- Create / Bulk ----
-$('#tabSingle').onclick = () => {
-  $('#tabSingle').classList.add('active'); $('#tabBulk').classList.remove('active');
-  $('#createForm').classList.remove('hidden'); $('#bulkForm').classList.add('hidden');
+$('#searchBtn').onclick=()=>{page=1;loadLinks();};
+$('#searchInput').onkeydown=e=>{if(e.key==='Enter'){page=1;loadLinks();}};
+$('#prevPage').onclick=()=>{if(page>1){page--;loadLinks();}};
+$('#nextPage').onclick=()=>{if(page<totalPages){page++;loadLinks();}};
+$('#clearSelBtn').onclick=()=>{selected.clear();loadLinks();};
+$('#deleteSelBtn').onclick=async()=>{if(!selected.size)return;await api('/api/links/bulk-action',{method:'POST',body:JSON.stringify({action:'delete',ids:[...selected]})});selected.clear();await loadFolders();await loadLinks();};
+$('#moveSelBtn').onclick=()=>openModal('moveModal');
+$('#confirmMove').onclick=async()=>{
+  await api('/api/links/bulk-action',{method:'POST',body:JSON.stringify({action:'move',ids:[...selected],folder:$('#moveFolder').value})});
+  closeModal('moveModal');selected.clear();await loadFolders();await loadLinks();
 };
-$('#tabBulk').onclick = () => {
-  $('#tabBulk').classList.add('active'); $('#tabSingle').classList.remove('active');
-  $('#bulkForm').classList.remove('hidden'); $('#createForm').classList.add('hidden');
-};
-
-$('#createForm').onsubmit = async e => {
-  e.preventDefault();
-  const fd = new FormData(e.target);
-  try {
-    const d = await api('/api/links', { method: 'POST', body: JSON.stringify(Object.fromEntries(fd)) });
-    showMsg($('#formMsg'), 'হয়ে গেছে! Short link: ' + d.link.shortUrl, 'ok');
-    e.target.reset(); await loadFolders(); await loadLinks();
-  } catch (err) { showMsg($('#formMsg'), err.message, 'error'); }
-};
-
-$('#bulkForm').onsubmit = async e => {
-  e.preventDefault();
-  const fd = new FormData(e.target);
-  try {
-    const d = await api('/api/links/bulk', { method: 'POST', body: JSON.stringify(Object.fromEntries(fd)) });
-    showMsg($('#formMsg'), `${d.created}টা বানানো হয়েছে, ${d.skipped}টা লাইন বাদ গেছে।`, 'ok');
-    e.target.reset(); await loadFolders(); await loadLinks();
-  } catch (err) { showMsg($('#formMsg'), err.message, 'error'); }
-};
-
-// ---- List ----
-async function loadFolders() {
-  const d = await api('/api/folders');
-  const sel = $('#folderFilter');
-  sel.innerHTML = '<option value="">সব ফোল্ডার</option>' + d.folders.map(f => `<option>${f}</option>`).join('');
+$('#exportSelBtn').onclick=()=>{window.location='/api/links/export?ids='+[...selected].join(',');};
+async function zipSel(fmt){
+  const r=await fetch('/api/qr-zip',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids:[...selected],format:fmt})});
+  if(!r.ok){const d=await r.json().catch(()=>({}));alert(d.error||'ZIP হয়নি।');return;}
+  const blob=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`qr-${fmt}.zip`;a.click();
 }
-async function loadLinks() {
-  const q = new URLSearchParams({
-    search: $('#searchInput').value,
-    folder: $('#folderFilter').value,
-    trash: inTrash ? '1' : '0'
-  });
-  const d = await api('/api/links?' + q);
-  currentLinks = d.links;
-  $('#trashToggle').textContent = inTrash ? '← আমার লিংকগুলো দেখুন' : '🗑️ Trash দেখুন';
-  const body = $('#linksBody');
-  $('#emptyMsg').classList.toggle('hidden', d.links.length > 0);
-  body.innerHTML = d.links.map(l => `
-    <tr>
-      <td><a href="${l.shortUrl}" target="_blank" rel="noopener">${l.shortUrl}</a><br>
-        <button class="btn" onclick="copyLink('${l.shortUrl}')">📋 কপি</button></td>
-      <td>${esc(l.label)}</td>
-      <td><a href="${esc(l.destination)}" target="_blank" rel="noopener">${esc(l.destination)}</a></td>
-      <td>${esc(l.folder || '—')}</td>
-      <td><b>${l.scans}</b></td>
-      <td>${new Date(l.createdAt).toLocaleDateString('bn-BD')}</td>
-      <td><div class="actions">
-        ${inTrash
-          ? `<button class="btn" onclick="restoreLink('${l.id}')">↩️ Restore</button>
-             <button class="btn btn-danger" onclick="permanentDelete('${l.id}')">চিরতরে মুছুন</button>`
-          : `<button class="btn" onclick="showQR('${l.id}')">QR দেখুন</button>
-             <button class="btn" onclick="editLink('${l.id}')">✏️ এডিট</button>
-             <a class="btn" href="/api/links/${l.id}/qr.png" download>PNG</a>
-             <a class="btn" href="/api/links/${l.id}/qr.svg" download>SVG</a>
-             <button class="btn btn-danger" onclick="trashLink('${l.id}')">🗑️ মুছুন</button>`}
-      </div></td>
-    </tr>`).join('');
+$('#zipSvgBtn').onclick=()=>zipSel('svg');
+$('#zipPngBtn').onclick=()=>zipSel('png');
+$('#dlSelPngBtn').onclick=async()=>{
+  for(const id of selected){const a=document.createElement('a');a.href='/api/links/'+id+'/qr.png';a.download='';a.click();await new Promise(r=>setTimeout(r,300));}
+};
+window.copyLink=async url=>{try{await navigator.clipboard.writeText(url);toast('Dynamic URL copied.');}catch{prompt('কপি করুন:',url);}};
+window.trashLink=async id=>{await api('/api/links/'+id,{method:'DELETE'});await loadFolders();await loadLinks();};
+window.restoreLink=async id=>{await api('/api/links/'+id+'/restore',{method:'POST'});await loadFolders();await loadLinks();await loadTrash();};
+window.permanentDelete=async id=>{if(!confirm('চিরতরে মুছে ফেলবেন? এটা আর ফেরানো যাবে না।'))return;await api('/api/links/'+id+'/permanent',{method:'DELETE'});await loadTrash();await loadLinks();};
+
+// ---- Trash ----
+async function loadTrash(){
+  const d=await api('/api/links?trash=1&page=1');
+  trashLinks=d.links;
+  $('#trashEmpty').classList.toggle('hidden',d.links.length>0);
+  $('#trashBody').innerHTML=d.links.map(l=>rowHtml(l,true)).join('');
+  updateSelBar();
 }
-function esc(s) { return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
-
-$('#searchInput').oninput = () => loadLinks();
-$('#folderFilter').onchange = () => loadLinks();
-$('#trashToggle').onclick = () => { inTrash = !inTrash; loadLinks(); };
-$('#exportBtn').onclick = () => { window.location = '/api/links/export'; };
-
-window.copyLink = async url => {
-  try { await navigator.clipboard.writeText(url); alert('কপি হয়েছে: ' + url); }
-  catch { prompt('কপি করুন:', url); }
-};
-window.trashLink = async id => {
-  if (!confirm('লিংকটি Trash-এ পাঠাবেন? QR আর কাজ করবে না, তবে Restore করা যাবে।')) return;
-  await api('/api/links/' + id, { method: 'DELETE' }); await loadLinks();
-};
-window.restoreLink = async id => { await api('/api/links/' + id + '/restore', { method: 'POST' }); await loadLinks(); };
-window.permanentDelete = async id => {
-  if (!confirm('চিরতরে মুছে ফেলবেন? এটা আর ফেরানো যাবে না।')) return;
-  await api('/api/links/' + id + '/permanent', { method: 'DELETE' }); await loadLinks();
-};
+$('#trashRestoreBtn').onclick=async()=>{await api('/api/links/bulk-action',{method:'POST',body:JSON.stringify({action:'restore',ids:[...trashSelected]})});trashSelected.clear();await loadFolders();await loadTrash();await loadLinks();};
+$('#trashPermBtn').onclick=async()=>{if(!confirm('চিরতরে মুছে ফেলবেন?'))return;await api('/api/links/bulk-action',{method:'POST',body:JSON.stringify({action:'permanent',ids:[...trashSelected]})});trashSelected.clear();await loadTrash();};
+$('#trashClearBtn').onclick=()=>{trashSelected.clear();loadTrash();};
 
 // ---- QR modal ----
-window.showQR = id => {
-  const l = currentLinks.find(x => x.id === id); if (!l) return;
-  $('#qrTitle').textContent = l.label;
-  $('#qrImg').src = '/api/links/' + id + '/qr.png';
-  $('#qrUrl').textContent = l.shortUrl;
-  $('#qrPng').href = '/api/links/' + id + '/qr.png';
-  $('#qrSvg').href = '/api/links/' + id + '/qr.svg';
-  $('#qrModal').classList.remove('hidden');
+window.showQR=id=>{
+  const l=currentLinks.find(x=>x.id===id);if(!l)return;
+  $('#qrTitle').textContent='QR preview - '+l.label;
+  $('#qrImg').src='/api/links/'+id+'/qr.png';
+  $('#qrUrl').value=l.shortUrl;
+  $('#qrPng').href='/api/links/'+id+'/qr.png';
+  $('#qrSvg').href='/api/links/'+id+'/qr.svg';
+  $('#qrView').href=l.shortUrl;
+  openModal('qrModal');
 };
-$('#qrClose').onclick = () => $('#qrModal').classList.add('hidden');
+$('#qrCopy').onclick=async()=>{await navigator.clipboard.writeText($('#qrUrl').value);toast('Dynamic URL copied.');};
 
 // ---- Edit modal ----
-window.editLink = id => {
-  const l = currentLinks.find(x => x.id === id); if (!l) return;
-  const f = $('#editForm');
-  f.id.value = l.id; f.label.value = l.label; f.destination.value = l.destination; f.folder.value = l.folder || '';
-  hideMsg($('#editMsg'));
-  $('#editModal').classList.remove('hidden');
+window.editLink=id=>{
+  const l=currentLinks.find(x=>x.id===id);if(!l)return;
+  const f=$('#editForm');f.id.value=l.id;f.label.value=l.label;f.destination.value=l.destination;f.alias.value=l.alias;f.folder.value=l.folder||'';
+  $('#editPreview').textContent=l.shortUrl;hideMsg($('#editMsg'));
+  f.alias.oninput=()=>{$('#editPreview').textContent=location.origin+'/r/'+(f.alias.value.trim()||l.alias);};
+  $('#editTrashBtn').onclick=async()=>{closeModal('editModal');await trashLink(l.id);};
+  openModal('editModal');
 };
-$('#editClose').onclick = () => $('#editModal').classList.add('hidden');
-$('#editForm').onsubmit = async e => {
-  e.preventDefault();
-  const fd = new FormData(e.target);
-  try {
-    await api('/api/links/' + fd.get('id'), {
-      method: 'PUT',
-      body: JSON.stringify({ label: fd.get('label'), destination: fd.get('destination'), folder: fd.get('folder') })
-    });
-    $('#editModal').classList.add('hidden'); await loadLinks();
-  } catch (err) { showMsg($('#editMsg'), err.message, 'error'); }
+$('#editForm').onsubmit=async e=>{
+  e.preventDefault();const fd=new FormData(e.target);
+  try{
+    await api('/api/links/'+fd.get('id'),{method:'PUT',body:JSON.stringify({label:fd.get('label'),destination:fd.get('destination'),folder:fd.get('folder'),alias:fd.get('alias')})});
+    closeModal('editModal');await loadLinks();
+  }catch(err){showMsg($('#editMsg'),err.message,'error');}
+};
+
+// ---- Membership ----
+$('#planBtn').onclick=async()=>{
+  const d=await api('/api/plans/me');
+  $('#planCurrent').textContent='Current plan: '+d.plan.name;
+  $('#planUsage').textContent=d.usage.usageText+' · Redirects: '+d.plan.redirectsPerMonth;
+  const rows=[['Feature','Free','Digital Standard','QR VIP']].concat(d.comparison);
+  $('#planTable').innerHTML='<table><thead><tr>'+rows[0].map(h=>`<th>${h}</th>`).join('')+'</tr></thead><tbody>'+rows.slice(1).map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')+'</tbody></table>';
+  openModal('planModal');
+};
+$('#getVipBtn').onclick=async()=>{
+  await api('/api/plans',{method:'POST',body:JSON.stringify({plan:'vip'})});
+  showMsg($('#planMsg'),'QR VIP activated (demo, no payment in v2).','ok');await loadMe();
+};
+$('#manageStdBtn').onclick=async()=>{
+  await api('/api/plans',{method:'POST',body:JSON.stringify({plan:'standard'})});
+  showMsg($('#planMsg'),'Digital Standard activated (demo, no payment in v2).','ok');await loadMe();
 };
 
 loadMe();
