@@ -11,13 +11,12 @@
   <div class="brand">📱 Dynamic QR Manager</div>
   <div id="userBox" class="hidden">
     <span id="userEmail"></span>
+    <button id="planBtn" class="btn btn-ghost">Your plan &amp; access</button>
     <button id="logoutBtn" class="btn btn-ghost">লগআউট</button>
   </div>
 </header>
 
 <main class="container">
-
-  <!-- AUTH -->
   <section id="authView" class="card auth-card">
     <h1>একটাই QR, ডেস্টিনেশন বদলানো যায়</h1>
     <p class="muted">QR ছাপানোর পরেও লিংকের আসল ঠিকানা বদলাতে পারবেন। স্ক্যান কতবার হয়েছে, তাও দেখা যাবে।</p>
@@ -34,89 +33,231 @@
     </form>
   </section>
 
-  <!-- DASHBOARD -->
   <section id="dashView" class="hidden">
-    <div class="card">
-      <h2>নতুন QR লিংক বানান</h2>
-      <div class="tabs">
-        <button id="tabSingle" class="tab active">একটা করে</button>
-        <button id="tabBulk" class="tab">একসাথে অনেকগুলো (Bulk)</button>
-      </div>
-      <div id="formMsg" class="msg hidden"></div>
-
-      <form id="createForm">
-        <div class="grid2">
-          <label>লেবেল * <input name="label" required placeholder="যেমন: মেনু, প্রোডাক্ট, বইয়ের অধ্যায়"></label>
-          <label>ফোল্ডার <input name="folder" placeholder="যেমন: Business, History (ঐচ্ছিক)"></label>
-        </div>
-        <label>Destination URL * <input name="destination" required type="url" placeholder="https://your-destination.com/page"></label>
-        <label>Custom alias (ঐচ্ছিক) <input name="alias" placeholder="৫–৪৮ অক্ষর, ছোট হাতের অক্ষর/সংখ্যা/-/_ — খালি রাখলে অটো বানাবে"></label>
-        <button class="btn btn-primary" type="submit">লিংক ও QR বানান</button>
-      </form>
-
-      <form id="bulkForm" class="hidden">
-        <label>প্রতি লাইনে একটা করে — ফরম্যাট: <code>Label | URL</code>
-          <textarea name="text" rows="6" placeholder="অধ্যায় ১ | https://example.com/ch1&#10;অধ্যায় ২ | https://example.com/ch2"></textarea>
-        </label>
-        <label>ফোল্ডার <input name="folder" placeholder="ঐচ্ছিক"></label>
-        <button class="btn btn-primary" type="submit">Bulk বানান</button>
-        <p class="muted small">ভুল URL-এর লাইনগুলো বাদ যাবে। লেবেল না দিলে URL-টাই লেবেল হবে।</p>
-      </form>
+    <div class="statusbar card">
+      <span>✅ Account refreshed. Safe URLs are ready immediately.</span>
+      <button id="refreshBtn" class="btn">Refresh</button>
     </div>
 
-    <div class="card">
-      <div class="toolbar">
-        <h2>আমার লিংকগুলো</h2>
-        <div class="tools">
-          <input id="searchInput" type="search" placeholder="🔍 লেবেল / URL / alias দিয়ে খুঁজুন">
-          <select id="folderFilter"><option value="">সব ফোল্ডার</option></select>
-          <button id="trashToggle" class="btn btn-ghost">🗑️ Trash দেখুন</button>
-          <button id="exportBtn" class="btn btn-ghost">⬇️ CSV এক্সপোর্ট</button>
+    <div class="tabs main-tabs">
+      <button class="tab active" data-view="my">My links</button>
+      <button class="tab" data-view="trash">Trash</button>
+      <button class="tab" data-view="create">Create QR &amp; link</button>
+      <button class="tab" data-view="bulk">Bulk create</button>
+    </div>
+
+    <!-- CREATE -->
+    <div id="view-create" class="card view hidden">
+      <h2>Create your reusable QR</h2>
+      <div id="formMsg" class="msg hidden"></div>
+      <form id="createForm">
+        <label>Save in folder
+          <select name="folder" id="createFolder"><option value="">Root - no folder</option></select>
+        </label>
+        <label>Label * <input name="label" required placeholder="Menu, product, event..."></label>
+        <label>Destination URL * <input name="destination" required type="url" placeholder="https://your-destination.com/page"></label>
+        <label>Custom alias (ঐচ্ছিক)
+          <input name="alias" placeholder="Leave empty: English label becomes URL; other labels use a random URL">
+          <span class="hint">5-48 lowercase letters, digits, - or _</span>
+        </label>
+        <button class="btn btn-primary" type="submit">Create link &amp; QR</button>
+      </form>
+      <details class="how">
+        <summary>How dynamic links work</summary>
+        <p>Print once and update the destination later. Your QR uses a stable link. Safe URLs are ready automatically; Manual approval mode sends every URL to review. Redirects follow Free, Digital Standard or QR VIP allowances. Adult, malicious and disguised shortener URLs are not allowed.</p>
+      </details>
+    </div>
+
+    <!-- BULK -->
+    <div id="view-bulk" class="card view hidden">
+      <h2>Bulk create</h2>
+      <p class="muted">Create links from a pasted table of rows, one link per line. Use commas or tabs as separators.</p>
+      <p class="muted small">Format: <code>title,destination,slug</code> — example: <code>Example page,https://example.com/page,</code></p>
+      <div id="bulkMsg" class="msg hidden"></div>
+      <form id="bulkForm">
+        <label>Save in folder
+          <select name="folder" id="bulkFolder"><option value="">Root - no folder</option></select>
+        </label>
+        <label>Rows * <textarea name="text" rows="7" placeholder="Example page,https://example.com/page,&#10;অধ্যায় ১,https://example.com/ch1,ch-1"></textarea></label>
+        <div class="row">
+          <button class="btn" type="button" id="sampleBtn">Sample CSV</button>
+          <button class="btn" type="button" id="clearBulkBtn">Clear form</button>
+          <button class="btn btn-primary" type="submit">Create links</button>
         </div>
+        <p class="muted small">Duplicate label+destination skipped, duplicate alias skipped. English labels become clean slug, other labels use random codes. At most 100 rows per request. Links are added as Available or Waiting for review.</p>
+      </form>
+      <hr>
+      <h3>CSV Upload</h3>
+      <p class="muted small">Upload a .csv file with columns <code>title,destination,slug</code> (header row optional). Same rules as paste.</p>
+      <div class="row">
+        <input type="file" id="csvFile" accept=".csv,text/csv">
+        <button class="btn btn-primary" type="button" id="csvUploadBtn">Generate</button>
+      </div>
+      <div id="csvResult" class="msg hidden"></div>
+    </div>
+
+    <!-- MY LINKS -->
+    <div id="view-my" class="card view">
+      <div class="toolbar">
+        <h2 id="myHeading">My links</h2>
+        <div class="tools">
+          <input id="searchInput" type="search" placeholder="Search label or alias">
+          <button id="searchBtn" class="btn">Search</button>
+        </div>
+      </div>
+      <div class="folder-tiles" id="folderTiles"></div>
+      <div class="toolbar">
+        <div class="tools">
+          <input id="folderSearch" type="search" placeholder="Find a folder...">
+          <select id="folderFilter"><option value="">Browse folders — All</option></select>
+        </div>
+        <div class="tools" id="folderToolbar">
+          <select id="folderDownload"><option value="">Download folder</option><option value="png">PNG images - ZIP</option><option value="svg">SVG vectors - ZIP</option></select>
+          <button id="renameFolderBtn" class="btn">Rename</button>
+          <button id="deleteFolderBtn" class="btn btn-danger">Delete</button>
+          <button id="newFolderBtn" class="btn btn-primary">+ New folder</button>
+        </div>
+      </div>
+      <div id="selBar" class="selbar hidden">
+        <span id="selCount"></span>
+        <button class="btn" id="moveSelBtn">Move to folder</button>
+        <button class="btn btn-danger" id="deleteSelBtn">Delete</button>
+        <button class="btn" id="clearSelBtn">Clear</button>
+        <button class="btn" id="exportSelBtn">Export CSV</button>
+        <button class="btn" id="zipSvgBtn">QR ZIP SVG</button>
+        <button class="btn" id="zipPngBtn">QR ZIP PNG</button>
+        <button class="btn" id="dlSelPngBtn">Download selected QR PNG</button>
       </div>
       <div id="listMsg" class="msg hidden"></div>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>লিংক</th><th>লেবেল</th><th>Destination</th><th>ফোল্ডার</th><th>স্ক্যান</th><th>তৈরি</th><th>অ্যাকশন</th></tr></thead>
+          <thead><tr><th><input type="checkbox" id="selectAll"></th><th>Link</th><th>Destination</th><th>Availability</th><th>Scans</th><th>Actions</th></tr></thead>
           <tbody id="linksBody"></tbody>
         </table>
       </div>
-      <p id="emptyMsg" class="muted hidden">এখনো কোনো লিংক নেই। উপরে ফরম দিয়ে প্রথম লিংকটি বানান।</p>
+      <p id="emptyMsg" class="muted hidden">এখনো কোনো লিংক নেই। Create ট্যাব থেকে প্রথম লিংকটি বানান।</p>
+      <div class="pager"><button id="prevPage" class="btn">Previous</button><span id="pageInfo"></span><button id="nextPage" class="btn">Next</button></div>
     </div>
+
+    <!-- TRASH -->
+    <div id="view-trash" class="card view hidden">
+      <h2>Trash</h2>
+      <p class="muted">Restore or permanently delete trashed links and folders.</p>
+      <p class="muted small">You can restore a link or folder up to 30 days after it is trashed. Restoring it also restores its QR redirects.</p>
+      <div id="trashSelBar" class="selbar hidden">
+        <span id="trashSelCount"></span>
+        <button class="btn" id="trashRestoreBtn">Restore</button>
+        <button class="btn btn-danger" id="trashPermBtn">Delete permanently</button>
+        <button class="btn" id="trashClearBtn">Clear</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th><input type="checkbox" id="trashSelectAll"></th><th>Link</th><th>Destination</th><th>Availability</th><th>Scans</th><th>Actions</th></tr></thead>
+          <tbody id="trashBody"></tbody>
+        </table>
+      </div>
+      <p id="trashEmpty" class="muted hidden">Trash is empty.</p>
+      <div id="trashedFolders"></div>
+    </div>
+
+    <p class="muted small footer">Private account workspace - plan allowance checked on every redirect - download SVG or PNG</p>
   </section>
 </main>
 
-<!-- QR modal -->
-<div id="qrModal" class="modal hidden">
-  <div class="modal-card">
-    <button id="qrClose" class="btn btn-ghost">✕ বন্ধ</button>
-    <h3 id="qrTitle"></h3>
-    <img id="qrImg" alt="QR code">
-    <p id="qrUrl" class="muted small"></p>
-    <div class="row">
-      <a id="qrPng" class="btn btn-primary" download>PNG ডাউনলোড</a>
-      <a id="qrSvg" class="btn btn-ghost" download>SVG ডাউনলোড</a>
-    </div>
+<!-- QR preview -->
+<div id="qrModal" class="modal hidden"><div class="modal-card">
+  <button class="btn btn-ghost" data-close="qrModal">✕ Close</button>
+  <h3 id="qrTitle"></h3>
+  <p class="muted small">Scan with any camera to test this link.</p>
+  <img id="qrImg" alt="QR code">
+  <label>Dynamic link <input id="qrUrl" readonly></label>
+  <div class="row">
+    <button class="btn" id="qrCopy">Copy dynamic link</button>
+    <a id="qrPng" class="btn btn-primary" download>Download PNG</a>
+    <a id="qrSvg" class="btn btn-ghost" download>Download SVG</a>
+    <a id="qrView" class="btn" target="_blank" rel="noopener">View link</a>
+    <button class="btn btn-ghost" data-close="qrModal">Close</button>
   </div>
-</div>
+</div></div>
 
-<!-- Edit modal -->
-<div id="editModal" class="modal hidden">
-  <div class="modal-card">
-    <button id="editClose" class="btn btn-ghost">✕ বন্ধ</button>
-    <h3>Destination বদলান</h3>
-    <p class="muted small">Alias আর QR একই থাকবে, শুধু আসল ঠিকানাটা বদলাবে।</p>
-    <div id="editMsg" class="msg hidden"></div>
-    <form id="editForm">
-      <input type="hidden" name="id">
-      <label>লেবেল <input name="label" required></label>
-      <label>Destination URL * <input name="destination" required type="url"></label>
-      <label>ফোল্ডার <input name="folder"></label>
-      <button class="btn btn-primary" type="submit">সেভ করুন</button>
-    </form>
+<!-- Edit -->
+<div id="editModal" class="modal hidden"><div class="modal-card">
+  <button class="btn btn-ghost" data-close="editModal">✕ Close</button>
+  <h3>Edit link</h3>
+  <div id="editMsg" class="msg hidden"></div>
+  <form id="editForm">
+    <input type="hidden" name="id">
+    <label>Link alias <input name="alias"></label>
+    <span class="hint">The QR stays the same, but the link text changes. Use 5-48 lowercase letters, digits, - or _.</span>
+    <p class="muted small">Short URL: <span id="editPreview"></span></p>
+    <label>Label <input name="label" required></label>
+    <label>Destination URL * <input name="destination" required type="url"></label>
+    <label>Folder <select name="folder" id="editFolder"><option value="">Root - no folder</option></select></label>
+    <div class="row"><button class="btn btn-primary" type="submit">Save changes</button>
+    <button class="btn" type="button" id="editTrashBtn">Move to Trash</button>
+    <button class="btn btn-ghost" type="button" data-close="editModal">Cancel</button></div>
+  </form>
+</div></div>
+
+<!-- New folder -->
+<div id="folderModal" class="modal hidden"><div class="modal-card">
+  <button class="btn btn-ghost" data-close="folderModal">✕ Close</button>
+  <h3>New folder</h3>
+  <div id="folderMsg" class="msg hidden"></div>
+  <form id="folderForm">
+    <label>Folder name * <input name="name" required placeholder="Clients, campaigns, products..."></label>
+    <p class="muted small">Folders are private to your account. Your existing QR links stay the same.</p>
+    <div class="row"><button class="btn btn-ghost" type="button" data-close="folderModal">Cancel</button><button class="btn btn-primary" type="submit">Save folder</button></div>
+  </form>
+</div></div>
+
+<!-- Rename folder -->
+<div id="renameModal" class="modal hidden"><div class="modal-card">
+  <button class="btn btn-ghost" data-close="renameModal">✕ Close</button>
+  <h3>Rename folder</h3>
+  <div id="renameMsg" class="msg hidden"></div>
+  <form id="renameForm">
+    <label>Folder name * <input name="name" required></label>
+    <p class="muted small">Rename affects this folder everywhere. Your links keep the same short URLs.</p>
+    <div class="row"><button class="btn btn-ghost" type="button" data-close="renameModal">Cancel</button><button class="btn btn-primary" type="submit">Save</button></div>
+  </form>
+</div></div>
+
+<!-- Delete folder -->
+<div id="delFolderModal" class="modal hidden"><div class="modal-card">
+  <button class="btn btn-ghost" data-close="delFolderModal">✕ Close</button>
+  <h3>Delete folder</h3>
+  <p>Are you sure you want to delete this folder? This folder and its current links will stay in Trash for 30 days. Their QR redirects will pause. Restore the folder to bring them back with the same URLs, or permanently delete it from Trash.</p>
+  <div class="row"><button class="btn btn-ghost" type="button" data-close="delFolderModal">Cancel</button><button class="btn btn-danger" id="confirmDelFolder">Delete folder</button></div>
+</div></div>
+
+<!-- Move to folder -->
+<div id="moveModal" class="modal hidden"><div class="modal-card">
+  <button class="btn btn-ghost" data-close="moveModal">✕ Close</button>
+  <h3>Move to folder</h3>
+  <p class="muted small">Moving a link changes where it is listed. The QR code stays the same.</p>
+  <label>Destination folder <select id="moveFolder"><option value="">Root - no folder</option></select></label>
+  <div class="row"><button class="btn btn-ghost" type="button" data-close="moveModal">Cancel</button><button class="btn btn-primary" id="confirmMove">Move link(s)</button></div>
+</div></div>
+
+<!-- Membership -->
+<div id="planModal" class="modal hidden"><div class="modal-card" style="max-width:640px;text-align:left">
+  <button class="btn btn-ghost" data-close="planModal">✕ Close</button>
+  <h3>Your plan &amp; access</h3>
+  <p id="planCurrent"></p>
+  <p id="planUsage" class="muted"></p>
+  <div id="planTable" class="table-wrap"></div>
+  <div class="card" style="background:#fff7e6">
+    <b>QR VIP</b>
+    <p>QR VIP is an add-on for your existing membership. Get unlimited stored links and faster review of new URLs.</p>
+    <p><b>৳2,000 for 30 days</b></p>
+    <p class="muted small">VIP adds to your current plan. Your Digital Standard limits stay until you buy or renew VIP. New links stay inside the current plan until you activate VIP.</p>
+    <div class="row"><button class="btn btn-primary" id="getVipBtn">Get QR VIP</button><button class="btn" id="manageStdBtn">Manage Digital membership</button></div>
   </div>
-</div>
+  <p id="planMsg" class="msg hidden"></p>
+</div></div>
 
+<div id="toast" class="toast hidden"></div>
 <script src="app.js"></script>
 </body>
 </html>
