@@ -57,7 +57,7 @@ async function loadMe(){
 function showView(v){
   $$('.main-tabs .tab').forEach(x=>x.classList.toggle('active',x.dataset.view===v));
   view=v;
-  ['my','trash','create','bulk','admin'].forEach(x=>$('#view-'+x).classList.toggle('hidden',x!==v));
+  ['my','trash','create','bulk','admin','admin-user'].forEach(x=>$('#view-'+x).classList.toggle('hidden',x!==v));
   if(v==='my')return loadLinks();
   if(v==='trash')return loadTrash();
   if(v==='admin')return loadAdmin();
@@ -474,13 +474,24 @@ async function loadAdmin(){
       ['নতুন ইউজার (৭ দিন)',s.stats.newUsers7d],['বন্ধ অ্যাকাউন্ট',s.stats.blockedUsers],
     ].map(([k,v])=>`<div class="card"><b>${esc(k)}</b><p style="font-size:28px;margin:4px 0">${v}</p></div>`).join('');
     const u=await api('/api/admin/users');
+    // Membership is shown as 3 options (Free / Premium / VIP); the server
+    // stores Premium as plan key 'standard', so map it back for display.
+    const memVal=x=>{const k=x.memberRole||x.plan||'free';return k==='standard'?'premium':k;};
+    const memLabel=x=>({free:'Free',premium:'Premium',vip:'VIP'}[memVal(x)]||memVal(x));
     $('#adminUsersBody').innerHTML=u.users.map(x=>`<tr>
-      <td>${esc(x.name||'')}<br><small>${esc(x.email)}</small><br><small>Joined: ${esc((x.createdAt||'').slice(0,10))}</small></td>
-      <td>${esc(x.role==='admin'?'Admin':(x.memberRole||x.plan))}<br><small>${esc(x.plan)}</small></td>
+      <td><a href="javascript:void(0)" onclick="openAdminUser('${x.id}')">${esc(x.name||x.email)}</a><br><small>${esc(x.email)}</small><br><small>Joined: ${esc((x.createdAt||'').slice(0,10))}</small></td>
+      <td>${x.role==='admin'?'Admin':memLabel(x)}</td>
+      <td>${x.role==='admin'?'—':(x.accessRole==='viewer'?'Viewer — read-only':'Editor — full use')}</td>
       <td>${x.linksCount} (${x.activeLinks} active)</td><td><b>${x.scans}</b></td>
       <td>${esc(x.status)}</td>
-      <td>${x.role==='admin'?'—':`<button class="btn" onclick="viewAdminUser('${x.id}')">দেখুন</button>
-        <select onchange="adminSetPlan('${x.id}',this.value)"><option value="">প্ল্যান বদলান…</option><option value="free">Free</option><option value="standard">Digital Standard</option><option value="vip">QR VIP</option></select>
+      <td>${x.role==='admin'?'—':`<button class="btn" onclick="openAdminUser('${x.id}')">View activity</button>
+        <label class="small">মেম্বারশিপ <select onchange="adminSetPlan('${x.id}',this.value)">
+          <option value="free" ${memVal(x)==='free'?'selected':''}>Free</option>
+          <option value="premium" ${memVal(x)==='premium'?'selected':''}>Premium</option>
+          <option value="vip" ${memVal(x)==='vip'?'selected':''}>VIP</option></select></label>
+        <label class="small">অ্যাক্সেস রোল <select onchange="adminSetAccess('${x.id}',this.value)">
+          <option value="editor" ${x.accessRole!=='viewer'?'selected':''}>Editor</option>
+          <option value="viewer" ${x.accessRole==='viewer'?'selected':''}>Viewer</option></select></label>
         <button class="btn ${x.status==='blocked'?'':'btn-danger'}" onclick="adminToggleStatus('${x.id}','${x.status}')">${x.status==='blocked'?'চালু করুন':'বন্ধ করুন'}</button>`}</td>
     </tr>`).join('');
     const r=await api('/api/admin/plan-requests?status=pending');
@@ -491,16 +502,93 @@ async function loadAdmin(){
     $('#adminActivity').innerHTML=a.activity.map(x=>`<p><small>${esc((x.createdAt||'').replace('T',' ').slice(0,19))}</small> — <b>${esc(x.email||'')}</b> ${esc(x.action)}: ${esc(x.details||'')}</p>`).join('')||'<p class="muted">এখনো কোনো অ্যাক্টিভিটি নেই।</p>';
   }catch(err){showMsg($('#adminMsg'),err.message,'error');}
 }
-window.viewAdminUser=async id=>{
+// Dedicated per-user control page: "View activity" / a user name opens
+// this page (not an inline box). Read-only on user data — the admin
+// changes only membership / access role / status from here.
+let adminUserCurrentId=null;
+window.openAdminUser=async id=>{
+  adminUserCurrentId=id;
   const d=await api('/api/admin/users/'+id);
-  $('#adminDetailTitle').textContent='ইউজার: '+d.user.email+' (read-only)';
-  $('#adminDetailLinks').innerHTML=d.links.map(l=>`<tr><td>${esc(l.label)}</td><td><a href="${l.shortUrl}" target="_blank" rel="noopener">${l.shortUrl}</a></td><td>${esc(l.destination)}</td><td><b>${l.scans}</b></td><td>${esc(l.availability||'Available')}</td></tr>`).join('')||'<tr><td colspan="5">কোনো লিংক নেই।</td></tr>';
-  $('#adminDetailActivity').innerHTML=d.activity.map(x=>`<p><small>${esc((x.createdAt||'').replace('T',' ').slice(0,19))}</small> — ${esc(x.action)}: ${esc(x.details||'')}</p>`).join('')||'<p class="muted">কোনো অ্যাক্টিভিটি নেই।</p>';
-  $('#adminUserDetail').classList.remove('hidden');
+  const x=d.user, c=d.counts||{}, L=d.limits||{};
+  const memVal=x.memberRole==='standard'?'premium':(x.memberRole||x.plan||'free');
+  $('#adminUserTitle').textContent='ইউজার কন্ট্রোল: '+(x.name||x.email);
+  $('#adminUserInfo').innerHTML=[
+    ['নাম',x.name||'—'],['ইমেইল',x.email],
+    ['মেম্বারশিপ',L.membershipLabel||memVal],['অ্যাক্সেস রোল',x.accessRole==='viewer'?'Viewer — read-only':'Editor — full use'],
+    ['স্ট্যাটাস',x.status],['Joined', (x.createdAt||'').slice(0,10)],
+    ['Last active',(x.lastActiveAt||'').replace('T',' ').slice(0,19)||'—'],
+    ['লিংক',`${c.linksActive||0} active · ${c.linksTrashed||0} Trash-এ`],
+  ].map(([k,v])=>`<div class="card"><b>${esc(k)}</b><p style="margin:4px 0">${esc(String(v))}</p></div>`).join('');
+  const isAdmin=x.role==='admin';
+  $('#adminUserControls').innerHTML=isAdmin?'<p class="muted">এটা অ্যাডমিন অ্যাকাউন্ট — এর মেম্বারশিপ/রোল/স্ট্যাটাস বদলানো যায় না।</p>':`
+    <div class="row">
+      <label>মেম্বারশিপ
+        <select id="adminUserPlanSel">
+          <option value="free" ${memVal==='free'?'selected':''}>Free</option>
+          <option value="premium" ${memVal==='premium'?'selected':''}>Premium — Digital Standard</option>
+          <option value="vip" ${memVal==='vip'?'selected':''}>VIP — QR VIP</option>
+        </select></label>
+      <label>অ্যাক্সেস রোল
+        <select id="adminUserAccessSel">
+          <option value="editor" ${x.accessRole!=='viewer'?'selected':''}>Editor — full use</option>
+          <option value="viewer" ${x.accessRole==='viewer'?'selected':''}>Viewer — read-only</option>
+        </select></label>
+      <button class="btn btn-primary" onclick="adminUserSaveControls()">Save changes</button>
+      <button class="btn ${x.status==='blocked'?'':'btn-danger'}" onclick="adminToggleStatus('${x.id}','${x.status}')">${x.status==='blocked'?'অ্যাকাউন্ট চালু করুন':'অ্যাকাউন্ট বন্ধ করুন'}</button>
+    </div>
+    <p class="muted small">VIP নিতে হলে আগে Premium লাগবে। অ্যাডমিন ইউজারের লিংক/ফোল্ডার এডিট বা ডিলিট করতে পারে না — সেটা শুধু ইউজার নিজেই পারে।</p>`;
+  const yesNo=v=>v?'হ্যাঁ':'না';
+  $('#adminUserLimits').innerHTML=[
+    ['মেম্বারশিপ',L.membershipLabel||'—'],
+    ['অ্যাক্সেস রোল',x.accessRole==='viewer'?'Viewer — শুধু দেখতে পারে, বানানো/এডিট/ডিলিট করতে পারে না':'Editor — সব করতে পারে'],
+    ['Stored links (বানানো / লিমিট)',`${c.linksActive+(c.linksTrashed||0)} / ${L.storedLinks||'—'}`],
+    ['Redirects / month',L.redirectsPerMonth||'—'],
+    ['Bulk create',yesNo(L.bulk)],
+    ['ফোল্ডার',yesNo(L.folders)],
+    ['Custom alias',yesNo(L.customAlias)],
+    ['QR ডাউনলোড',L.qr||'—'],
+    ['Daily redirect cap',L.dailyCap||'—'],
+    ['URL approval',L.approval||'—'],
+  ].map(([k,v])=>`<tr><td>${esc(k)}</td><td><b>${esc(String(v))}</b></td></tr>`).join('');
+  $('#adminUserCounts').innerHTML=[
+    ['লিংক বানিয়েছে',c.linksCreated||0],['ফোল্ডার',c.folders||0],
+    ['মোট স্ক্যান',c.scans||0],['QR ডাউনলোড',c.qrDownloads||0],
+    ['Bulk create',c.bulkCreates||0],['লগইন',c.logins||0],
+    ['লিংক এডিট',c.linkEdits||0],['লিংক ডিলিট',c.linkDeletes||0],
+  ].map(([k,v])=>`<div class="card"><b>${esc(k)}</b><p style="font-size:24px;margin:4px 0">${v}</p></div>`).join('');
+  $('#adminUserLinks').innerHTML=d.links.map(l=>`<tr><td>${esc(l.label)}</td><td><a href="${l.shortUrl}" target="_blank" rel="noopener">${l.shortUrl}</a></td><td>${esc(l.destination)}</td><td><b>${l.scans}</b></td><td>${esc(l.availability||'Available')}</td></tr>`).join('')||'<tr><td colspan="5">কোনো লিংক নেই।</td></tr>';
+  $('#adminUserRequests').innerHTML=(d.planRequests||[]).map(r=>`<p>${esc(r.fromPlan)} → <b>${esc(r.toPlan)}</b> — ${esc(r.status)} (${esc((r.createdAt||'').slice(0,10))})${r.decidedBy?` · সিদ্ধান্ত: ${esc(r.decidedBy)}`:''}</p>`).join('')||'<p class="muted">কোনো মেম্বারশিপ অনুরোধ নেই।</p>';
+  $('#adminUserActivity').innerHTML=d.activity.map(a=>`<p><small>${esc((a.createdAt||'').replace('T',' ').slice(0,19))}</small> — ${esc(a.action)}: ${esc(a.details||'')}</p>`).join('')||'<p class="muted">কোনো অ্যাক্টিভিটি নেই।</p>';
+  hideMsg($('#adminUserMsg'));
+  await showView('admin-user');
+};
+window.viewAdminUser=window.openAdminUser; // old name, same page
+window.adminUserSaveControls=async()=>{
+  const id=adminUserCurrentId;if(!id)return;
+  try{
+    await api('/api/admin/users/'+id+'/plan',{method:'POST',body:JSON.stringify({plan:$('#adminUserPlanSel').value})});
+    await api('/api/admin/users/'+id+'/access',{method:'POST',body:JSON.stringify({accessRole:$('#adminUserAccessSel').value})});
+    toast('মেম্বারশিপ আর অ্যাক্সেস রোল বদলানো হয়েছে।');
+    await openAdminUser(id);
+  }catch(err){showMsg($('#adminUserMsg'),err.message,'error');}
+};
+$('#adminUserBackBtn').onclick=async()=>{await loadAdmin();await showView('admin');};
+// Create User (admin only): the form posts to POST /api/admin/users.
+$('#createUserBtn').onclick=()=>{hideMsg($('#createUserMsg'));$('#createUserForm').reset();openModal('createUserModal');};
+$('#createUserForm').onsubmit=async e=>{
+  e.preventDefault();const fd=new FormData(e.target);
+  try{
+    const d=await api('/api/admin/users',{method:'POST',body:JSON.stringify({name:fd.get('name'),email:fd.get('email'),password:fd.get('password'),plan:fd.get('plan'),accessRole:fd.get('accessRole'),status:fd.get('status')})});
+    closeModal('createUserModal');toast('ইউজার বানানো হয়েছে: '+d.user.email);await loadAdmin();
+  }catch(err){showMsg($('#createUserMsg'),err.message,'error');}
 };
 window.adminSetPlan=async(id,plan)=>{
   if(!plan)return;
-  try{await api('/api/admin/users/'+id+'/plan',{method:'POST',body:JSON.stringify({plan})});toast('প্ল্যান বদলানো হয়েছে।');await loadAdmin();}
+  try{await api('/api/admin/users/'+id+'/plan',{method:'POST',body:JSON.stringify({plan})});toast('মেম্বারশিপ বদলানো হয়েছে।');await loadAdmin();}
+  catch(err){alert(err.message);await loadAdmin();}
+};
+window.adminSetAccess=async(id,accessRole)=>{
+  try{await api('/api/admin/users/'+id+'/access',{method:'POST',body:JSON.stringify({accessRole})});toast('অ্যাক্সেস রোল বদলানো হয়েছে।');await loadAdmin();}
   catch(err){alert(err.message);await loadAdmin();}
 };
 window.adminToggleStatus=async(id,status)=>{
