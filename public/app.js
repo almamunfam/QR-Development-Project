@@ -171,13 +171,41 @@ $('#bulkForm').onsubmit=async e=>{
     if(!(await goToMyLinksWithNewLinks(d.links, summaryHtml))){await loadFolders();await loadLinks();}
   }catch(err){showMsg($('#bulkMsg'),err.message,'error');}
 };
-$('#csvUploadBtn').onclick=async()=>{
+// CSV file select ONLY reads the file — it never creates any link.
+// It decodes the file (UTF-8 / UTF-16, like the server does), fills the
+// Rows box with its text and shows how many rows were found. Links are
+// created ONLY when Create links / Generate is clicked.
+function decodeCsvBytes(buf){
+  const b=new Uint8Array(buf);
+  if(b[0]===0xFF&&b[1]===0xFE)return new TextDecoder('utf-16le').decode(buf.slice(2));
+  if(b[0]===0xFE&&b[1]===0xFF)return new TextDecoder('utf-16be').decode(buf.slice(2));
+  if(b[0]===0xEF&&b[1]===0xBB&&b[2]===0xBF)return new TextDecoder('utf-8').decode(buf.slice(3));
+  return new TextDecoder('utf-8').decode(buf);
+}
+function countCsvRows(text){
+  const lines=text.split(/\r?\n/).map(l=>l.trim()).filter(l=>l);
+  if(lines.length&&/^(title|label)([,\t|]|$)/i.test(lines[0]))lines.shift();
+  return lines.length;
+}
+$('#csvFile').onchange=async()=>{
   const file=$('#csvFile').files[0];
-  if(!file)return showMsg($('#csvResult'),'একটা .csv ফাইল সিলেক্ট করুন।','error');
-  const fd=new FormData();fd.append('file',file);fd.append('folder',$('#bulkFolder').value);
+  if(!file)return;
   try{
-    const r=await fetch('/api/links/bulk/upload',{method:'POST',body:fd});
-    const d=await r.json();if(!r.ok)throw new Error(d.error||'আপলোড হয়নি।');
+    const text=decodeCsvBytes(await file.arrayBuffer()).replace(/^\uFEFF/,'');
+    $('#bulkForm').text.value=text;
+    const n=countCsvRows(text);
+    if(!n)return showMsg($('#csvResult'),'ফাইলে কোনো সারি পাওয়া যায়নি! ফরম্যাট: title,destination,slug','error');
+    showMsg($('#csvResult'),`${n}টি সারি পাওয়া গেছে — Create links বা Generate চাপলে লিংক বানানো হবে।`,'ok');
+  }catch{showMsg($('#csvResult'),'ফাইলটা পড়া যায়নি, আবার চেষ্টা করুন।','error');}
+};
+// Generate: creates links from the Rows box (which the file select filled)
+// — and ONLY on this click. Then jumps to My links with exactly the new
+// links ticked, like the paste Create button does.
+$('#csvUploadBtn').onclick=async()=>{
+  const text=$('#bulkForm').text.value;
+  if(!text.trim())return showMsg($('#csvResult'),'একটা .csv ফাইল সিলেক্ট করুন, অথবা Rows বক্সে লাইন লিখুন।','error');
+  try{
+    const d=await api('/api/links/bulk',{method:'POST',body:JSON.stringify({text,folder:$('#bulkFolder').value})});
     let html=`<b>${esc(d.summary||'')}</b>`;
     if(d.skipped&&d.skipped.length)html+='<br>বাদ গেছে (আগে থেকেই আছে):<br>'+d.skipped.map(x=>`লাইন ${x.lineNo}: ${esc(x.alias)} — ${esc(x.error)}`).join('<br>');
     if(d.invalid&&d.invalid.length)html+='<br>ভুল লাইন:<br>'+d.invalid.map(x=>`লাইন ${x.lineNo}: ${esc(x.error)}`).join('<br>');
