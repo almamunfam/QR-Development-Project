@@ -32,7 +32,7 @@ router.get('/', auth.requireAuth, (req, res) => {
 });
 
 // POST /api/links — single create
-router.post('/', auth.requireAuth, (req, res) => {
+router.post('/', auth.requireAuth, auth.requireEditor, (req, res) => {
   const user = auth.currentUser(req);
   const plan = planOf(user);
   const { label, destination, alias, folder } = req.body || {};
@@ -67,7 +67,7 @@ router.post('/', auth.requireAuth, (req, res) => {
 });
 
 // PUT /api/links/:id — Edit link (alias may change; QR stays the same short-URL host)
-router.put('/:id', auth.requireAuth, (req, res) => {
+router.put('/:id', auth.requireAuth, auth.requireEditor, (req, res) => {
   const links = store.getLinks();
   const found = links.find(l => l.id === req.params.id);
   // Admin touching someone else's link: 403 (never edit, never silent 404).
@@ -100,7 +100,7 @@ router.put('/:id', auth.requireAuth, (req, res) => {
 });
 
 // DELETE -> Trash ; POST restore ; DELETE permanent
-router.delete('/:id', auth.requireAuth, (req, res) => {
+router.delete('/:id', auth.requireAuth, auth.requireEditor, (req, res) => {
   const links = store.getLinks();
   const found = links.find(l => l.id === req.params.id);
   if (found && forbidAdminTouchingOthers(req, res, found.userId)) return;
@@ -110,7 +110,7 @@ router.delete('/:id', auth.requireAuth, (req, res) => {
   logActivity(auth.currentUser(req), 'link_delete', `লিংক Trash-এ পাঠানো হয়েছে: ${link.label} (${link.alias})`);
   res.json({ ok: true });
 });
-router.post('/:id/restore', auth.requireAuth, (req, res) => {
+router.post('/:id/restore', auth.requireAuth, auth.requireEditor, (req, res) => {
   const links = store.getLinks();
   const found = links.find(l => l.id === req.params.id);
   if (found && forbidAdminTouchingOthers(req, res, found.userId)) return;
@@ -120,7 +120,7 @@ router.post('/:id/restore', auth.requireAuth, (req, res) => {
   logActivity(auth.currentUser(req), 'link_restore', `লিংক Restore করা হয়েছে: ${link.label} (${link.alias})`);
   res.json({ ok: true });
 });
-router.delete('/:id/permanent', auth.requireAuth, (req, res) => {
+router.delete('/:id/permanent', auth.requireAuth, auth.requireEditor, (req, res) => {
   let links = store.getLinks();
   const found = links.find(l => l.id === req.params.id);
   if (found && forbidAdminTouchingOthers(req, res, found.userId)) return;
@@ -135,7 +135,7 @@ router.delete('/:id/permanent', auth.requireAuth, (req, res) => {
 
 // Bulk selection bar: Move to folder / Delete / Export CSV (selected)
 // POST /api/links/bulk-action {action:'move'|'delete', ids:[], folder}
-router.post('/bulk-action', auth.requireAuth, (req, res) => {
+router.post('/bulk-action', auth.requireAuth, auth.requireEditor, (req, res) => {
   const { action, ids = [], folder = '' } = req.body || {};
   const links = store.getLinks();
   let changed = 0;
