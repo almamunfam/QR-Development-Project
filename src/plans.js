@@ -25,7 +25,35 @@ const PLANS = {
   },
 };
 const PLAN_KEYS = Object.keys(PLANS);
-function planOf(user) { return PLANS[(user && user.plan) || 'free'] || PLANS.free; }
+// A user's effective plan tier is their membership role. The admin sets
+// it (memberRole, kept in sync with plan) — the user can never set it
+// themself. memberRole wins when present so an admin-set role can never
+// be bypassed by a stale plan field.
+function planOf(user) {
+  const key = (user && (user.memberRole || user.plan)) || 'free';
+  return PLANS[key] || PLANS.free;
+}
+// Role-based permission check — THE server-side gate. Every restricted
+// action must ask here (never trust the client/UI). Returns true only
+// when the user's role allows the action.
+// Actions: 'bulk', 'folders', 'customAlias', 'svg', 'qrZipSvg'
+function can(user, action) {
+  const plan = planOf(user);
+  if (action === 'bulk') return !!plan.bulk;
+  if (action === 'folders') return !!plan.folders;
+  if (action === 'customAlias') return !!plan.customAlias;
+  if (action === 'svg' || action === 'qrZipSvg') return plan.qr !== 'PNG only';
+  return false;
+}
+function cannotMsg(action) {
+  const msgs = {
+    bulk: 'তোমার রোলে Bulk create নেই। প্ল্যান বদলের অনুরোধ অ্যাডমিনকে পাঠান।',
+    folders: 'তোমার রোলে ফোল্ডার নেই। প্ল্যান বদলের অনুরোধ অ্যাডমিনকে পাঠান।',
+    customAlias: 'তোমার রোলে Custom alias নেই। প্ল্যান বদলের অনুরোধ অ্যাডমিনকে পাঠান।',
+    svg: 'তোমার রোলে শুধু PNG ডাউনলোড করা যায়। SVG পেতে প্ল্যান বদলের অনুরোধ অ্যাডমিনকে পাঠান।',
+  };
+  return msgs[action] || 'তোমার রোলে এই কাজটি করা যায় না।';
+}
 function planLabel(n) { return n === Infinity ? 'Unlimited' : String(n); }
 // rows for the comparison table in the membership dialog
 function comparisonRows() {
@@ -42,4 +70,4 @@ function comparisonRows() {
   return rows;
 }
 function fmt(n) { return n === Infinity ? 'Unlimited' : String(n); }
-module.exports = { PLANS, PLAN_KEYS, planOf, planLabel, comparisonRows, fmt };
+module.exports = { PLANS, PLAN_KEYS, planOf, planLabel, comparisonRows, fmt, can, cannotMsg };
