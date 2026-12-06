@@ -48,20 +48,47 @@ function csvEscape(v) {
   v = String(v == null ? '' : v);
   return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
 }
+// Strip a UTF-8 BOM (Excel-saved CSVs start with one) and surrounding space.
+function cleanLine(raw) { return String(raw || '').replace(/^\uFEFF/, '').trim(); }
+// Strip one pair of surrounding double quotes and un-escape "" -> ".
+function unquote(s) {
+  s = String(s || '').trim();
+  if (s.length >= 2 && s.startsWith('"') && s.endsWith('"')) s = s.slice(1, -1).replace(/""/g, '"');
+  return s.trim();
+}
 // Parse one bulk row. Accepts: title,destination,slug | title<TAB>destination<TAB>slug
-// | Label | URL (legacy v1). Returns {label,destination,alias} or {error,lineNo}.
+// | Label | URL (legacy v1) | a bare URL on its own line (URL becomes the title).
+// Quoted fields may contain commas. Returns {label,destination,alias},
+// {error,lineNo} with a reason, or null for a blank line.
 function parseBulkRow(raw, lineNo) {
-  const line = String(raw || '').trim();
+  const line = cleanLine(raw);
   if (!line) return null;
   let parts;
-  if (line.includes('|') && !line.includes(',')) parts = line.split('|').map(s => s.trim());
-  else if (line.includes('\t')) parts = line.split('\t').map(s => s.trim());
-  else parts = splitCsvLine(line).map(s => s.trim());
-  const label = parts[0] || '';
-  const destination = parts[1] || '';
+  if (line.includes('\t')) parts = line.split('\t').map(unquote);
+  else if (line.includes('|') && !line.includes(',')) parts = line.split('|').map(unquote);
+  else parts = splitCsvLine(line).map(unquote);
+  // Ignore trailing empty cells (e.g. "title,url," or "title,url,,").
+  while (parts.length > 1 && parts[parts.length - 1] === '') parts.pop();
+  if (parts.length === 1) {
+    // A single URL on its own line: the URL is both the title and the destination.
+    if (isValidUrl(parts[0])) return { label: parts[0], destination: parts[0], alias: '' };
+    return { error: 'একটাই ঘর আছে — লাইনটি title,destination,slug ফরম্যাটে লিখুন, অথবা শুধু একটা URL দিন।', lineNo };
+  }
+  if (parts.length > 3) {
+    // Extra trailing columns are ignored: the app's own CSV export adds
+    // folder, scans, availability, createdAt after title,destination,slug,
+    // and an exported file must re-import cleanly. (A title with an unquoted
+    // comma still fails below, because parts[1] won't be a valid URL.)
+    parts = parts.slice(0, 3);
+  }
+  let label = parts[0] || '';
+  let destination = parts[1] || '';
   const alias = parts[2] || '';
-  if (!label || !destination) return { error: 'লেবেল বা Destination খালি।', lineNo };
-  if (!isValidUrl(destination)) return { error: 'সঠিক Destination URL নয়।', lineNo };
+  // "https://example.com," — a URL in the first cell and nothing after it.
+  if (!destination && isValidUrl(label)) destination = label;
+  if (!destination) return { error: 'Destination URL খালি। ফরম্যাট: title,destination,slug', lineNo };
+  if (!isValidUrl(destination)) return { error: 'সঠিক Destination URL নয় (http:// বা https:// দিয়ে শুরু হতে হবে)।', lineNo };
+  if (!label) label = destination; // no title given: the URL becomes the title
   if (alias && !isValidAlias(alias)) return { error: 'Alias ৫–৪৮ অক্ষরের হতে হবে (a-z, 0-9, -, _)', lineNo };
   return { label, destination, alias };
 }
@@ -75,15 +102,24 @@ function splitCsvLine(line) {
     else cur += c;
   }
   out.push(cur);
-  return out.map(s => s.replace(/^"(.*)"$/, '$1'));
+  return out;
 }
+// Header row? e.g. title,destination,slug — with optional BOM, spaces,
+// trailing comma, tab/pipe separator, or "label" instead of "title".
 function isHeaderRow(line) {
-  const l = String(line || '').trim().toLowerCase();
-  return l.startsWith('title,') || l.startsWith('title\t') || l.startsWith('label,') || l.startsWith('label |')
-    || /^title,destination/.test(l) || /^label,destination/.test(l);
+  const l = cleanLine(line).toLowerCase().replace(/\s*([,\t|])\s*/g, '$1');
+  return /^(title|label)([,\t|]|$)/.test(l);
 }
 // Shared bulk engine used by paste AND CSV import (same rules, same summary).
-// Returns {created, skippedDuplicates, invalid:[{lineNo,error,line}], links:[...]}
+// DUPLICATE RULE (changed 2026-12-06 at Al's request): the SAME destination URL
+// with DIFFERENT titles is ALLOWED — every title gets its own link + QR.
+// Only an exact duplicate CUSTOM ALIAS is skipped (counted in
+// skippedDuplicates). A generated slug that collides gets -2, -3, ... instead
+// of being skipped, so a batch of titles sharing one destination always
+// creates one link per title. Al's flow: create many titles on one placeholder
+// destination first, then edit each link's destination individually later.
+// Returns {created, skippedDuplicates, invalid:[{lineNo,error,line}],
+//          links:[...], totalRows, truncated, note}
 function createBulk(user, rows, folder, req) {
   const plan = planOf(user);
   if (!plan.bulk) return { error: 'তোমার Free প্ল্যানে Bulk create নেই। Digital Standard নিলে Bulk পাবে।', status: 403 };
@@ -93,20 +129,34 @@ function createBulk(user, rows, folder, req) {
   if (storedCount >= plan.storedLinks) return { error: `তোমার প্ল্যানে আর লিংক বানানো যাবে না (${storedCount} / ${planLabel(plan.storedLinks)})।`, status: 403 };
   const room = plan.storedLinks === Infinity ? BULK_MAX_ROWS : Math.min(BULK_MAX_ROWS, plan.storedLinks - storedCount);
   const created = []; let skippedDuplicates = 0; const invalid = [];
-  const seenLabelDest = new Set(mine.map(l => `${l.label.toLowerCase()}|${l.destination}`));
-  const seenAlias = new Set(links.map(l => l.alias));
-  for (let i = 0; i < rows.length && created.length < room; i++) {
+  const seenAlias = new Set(links.map(l => l.alias)); // alias is globally unique
+  let totalRows = 0; let truncated = false; let note = '';
+  let headerSeen = false;
+  for (let i = 0; i < rows.length; i++) {
     const raw = rows[i]; const lineNo = i + 1;
-    if (!String(raw || '').trim()) continue;
-    if (i === 0 && isHeaderRow(raw)) continue; // header row optional, skipped
+    if (!cleanLine(raw)) continue; // blank lines are ignored, not errors
+    if (!headerSeen) {
+      headerSeen = true;
+      if (isHeaderRow(raw)) continue; // header row (anywhere first) is skipped
+    }
+    totalRows++;
+    if (totalRows > BULK_MAX_ROWS) { truncated = true; continue; }
+    if (created.length >= room) {
+      note = `তোমার প্ল্যানে আর জায়গা নেই (${storedCount + created.length} / ${planLabel(plan.storedLinks)}) — বাকি সারিগুলো বানানো হয়নি।`;
+      continue;
+    }
     const parsed = parseBulkRow(raw, lineNo);
     if (!parsed) continue;
     if (parsed.error) { invalid.push({ lineNo, line: String(raw).slice(0, 120), error: parsed.error }); continue; }
-    const key = `${parsed.label.toLowerCase()}|${parsed.destination}`;
-    if (seenLabelDest.has(key)) { skippedDuplicates++; continue; }
     let alias = parsed.alias;
-    if (alias) { if (seenAlias.has(alias)) { skippedDuplicates++; continue; } }
-    else alias = aliasForLabel(parsed.label, links, '', plan.customAlias);
+    if (alias) {
+      // Only an exact duplicate custom alias is skipped.
+      if (seenAlias.has(alias)) { skippedDuplicates++; continue; }
+    } else {
+      // Generated alias: English label -> clean slug, other labels -> random
+      // code. A colliding slug becomes slug-2, slug-3, ... — never skipped.
+      alias = aliasForLabel(parsed.label, links, '', plan.customAlias);
+    }
     const link = {
       id: crypto.randomUUID(), userId: user.id,
       label: parsed.label, destination: parsed.destination.trim(),
@@ -115,10 +165,11 @@ function createBulk(user, rows, folder, req) {
       createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
     };
     links.push(link); created.push(withShort(req, link));
-    seenLabelDest.add(key); seenAlias.add(alias);
+    seenAlias.add(alias);
   }
+  if (truncated && !note) note = `একবারে সর্বোচ্চ ${BULK_MAX_ROWS}টি সারি নেওয়া হয় — প্রথম ${BULK_MAX_ROWS}টি সারি প্রসেস করা হয়েছে, বাকিগুলো বাদ গেছে।`;
   store.saveLinks(links);
-  return { created, skippedDuplicates, invalid, links: created };
+  return { created, skippedDuplicates, invalid, links: created, totalRows, truncated, note };
 }
 function planLabel(n) { return n === Infinity ? 'Unlimited' : String(n); }
 module.exports = { slugifyLabel, randomCode, aliasForLabel, isValidAlias, shortUrl, withShort, csvEscape, parseBulkRow, splitCsvLine, isHeaderRow, createBulk };
