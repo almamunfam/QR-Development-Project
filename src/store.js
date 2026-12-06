@@ -1,5 +1,6 @@
 // src/store.js — JSON file store. One responsibility: persistence.
-// Files: data/users.json, data/links.json, data/folders.json, data/stats.json
+// Files: data/users.json, data/links.json, data/folders.json, data/stats.json,
+// data/activity.json (append-only activity log — see src/activity.js)
 // stats.json: { daily: { 'YYYY-MM-DD': { userId: n } }, monthly: { 'YYYY-MM': { userId: n } } }
 const fs = require('fs');
 const path = require('path');
@@ -10,6 +11,8 @@ const FILES = {
   links: path.join(DATA_DIR, 'links.json'),
   folders: path.join(DATA_DIR, 'folders.json'),
   stats: path.join(DATA_DIR, 'stats.json'),
+  activity: path.join(DATA_DIR, 'activity.json'),
+  planRequests: path.join(DATA_DIR, 'plan_requests.json'),
 };
 function load(file, fallback) {
   try {
@@ -27,6 +30,10 @@ const store = {
   saveFolders: (d) => save(FILES.folders, d),
   getStats: () => load(FILES.stats, { daily: {}, monthly: {} }),
   saveStats: (d) => save(FILES.stats, d),
+  getActivity: () => load(FILES.activity, []),
+  saveActivity: (d) => save(FILES.activity, d),
+  getPlanRequests: () => load(FILES.planRequests, []),
+  savePlanRequests: (d) => save(FILES.planRequests, d),
   // per-user helpers (isolation enforced here, callers must pass userId)
   userLinks: (userId, trash) => store.getLinks().filter(l => l.userId === userId && (trash ? l.trash : !l.trash)),
   userFolders: (userId, trash) => store.getFolders().filter(f => f.userId === userId && (trash ? f.trash : !f.trash)),
