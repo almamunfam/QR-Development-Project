@@ -25,6 +25,42 @@ const PLANS = {
   },
 };
 const PLAN_KEYS = Object.keys(PLANS);
+// Membership as the admin / user sees it: exactly 3 options.
+// "Premium" IS Digital Standard (same limits, friendlier name); "VIP"
+// is QR VIP. The internal plan key stays 'standard' for Premium —
+// normalizePlanKey() below converts between the two everywhere.
+// Access role (Editor / Viewer) is a SEPARATE thing (see src/auth.js)
+// and is never mixed into membership.
+const MEMBERSHIP_OPTIONS = [
+  { key: 'free', planKey: 'free', label: 'Free', bn: 'ফ্রি' },
+  { key: 'premium', planKey: 'standard', label: 'Premium — Digital Standard', bn: 'প্রিমিয়াম' },
+  { key: 'vip', planKey: 'vip', label: 'VIP — QR VIP', bn: 'ভিআইপি' },
+];
+// Accept 'premium' (and a few spellings) wherever a plan is given and
+// map it to the internal key 'standard'. Returns null when unknown.
+function normalizePlanKey(v) {
+  const s = String(v || '').trim().toLowerCase().replace(/[\s_]+/g, '');
+  if (s === 'free') return 'free';
+  if (s === 'premium' || s === 'standard' || s === 'digitalstandard') return 'standard';
+  if (s === 'vip' || s === 'qrvip') return 'vip';
+  return null;
+}
+function membershipKey(user) {
+  const k = planOf(user).key;
+  return k === 'standard' ? 'premium' : k;
+}
+function membershipLabel(mKey) {
+  const o = MEMBERSHIP_OPTIONS.find(x => x.key === mKey);
+  return o ? o.label : mKey;
+}
+// QR VIP is an add-on: it requires Premium (Digital Standard) first.
+// Returns a Bengali error string when the change is not allowed, else null.
+function vipGuardError(user, toPlanKey) {
+  if (toPlanKey !== 'vip') return null;
+  const cur = planOf(user).key;
+  if (cur === 'standard' || cur === 'vip') return null;
+  return 'QR VIP নিতে হলে আগে Premium (Digital Standard) লাগবে। প্রথমে Premium-এ যান, তারপর VIP নেওয়া যাবে।';
+}
 // A user's effective plan tier is their membership role. The admin sets
 // it (memberRole, kept in sync with plan) — the user can never set it
 // themself. memberRole wins when present so an admin-set role can never
@@ -70,4 +106,4 @@ function comparisonRows() {
   return rows;
 }
 function fmt(n) { return n === Infinity ? 'Unlimited' : String(n); }
-module.exports = { PLANS, PLAN_KEYS, planOf, planLabel, comparisonRows, fmt, can, cannotMsg };
+module.exports = { PLANS, PLAN_KEYS, MEMBERSHIP_OPTIONS, normalizePlanKey, membershipKey, membershipLabel, vipGuardError, planOf, planLabel, comparisonRows, fmt, can, cannotMsg };
