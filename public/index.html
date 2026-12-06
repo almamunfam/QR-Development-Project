@@ -78,17 +78,26 @@
         <label>Save in folder
           <select name="folder" id="bulkFolder"><option value="">Root - no folder</option></select>
         </label>
-        <label>Rows * <textarea name="text" rows="7" placeholder="Example page,https://example.com/page,&#10;অধ্যায় ১,https://example.com/ch1,ch-1"></textarea></label>
+        <label>Rows * <textarea name="text" rows="7" placeholder="অধ্যায় ১,https://example.com/book,&#10;অধ্যায় ২,https://example.com/book,&#10;Chapter 3,https://example.com/book,chapter-3"></textarea></label>
         <div class="row">
           <button class="btn" type="button" id="sampleBtn">Sample CSV</button>
           <button class="btn" type="button" id="clearBulkBtn">Clear form</button>
           <button class="btn btn-primary" type="submit">Create links</button>
         </div>
-        <p class="muted small">Duplicate label+destination skipped, duplicate alias skipped. English labels become clean slug, other labels use random codes. At most 100 rows per request. Links are added as Available or Waiting for review.</p>
       </form>
+      <div class="rules">
+        <h3>Bulk create rules — একটু পড়ে নিন</h3>
+        <ul>
+          <li><b>একই Destination, আলাদা Title — চলবে:</b> অনেকগুলো আলাদা টাইটেলের Destination প্রথমে একটাই লিংক হতে পারে। প্রতিটা টাইটেলের জন্য আলাদা লিংক আর আলাদা QR বানানো হবে। পরে প্রতিটা লিংকের Destination আলাদা করে Edit করে বদলাতে পারবেন।</li>
+          <li><b>ডুপ্লিকেট চেক:</b> শুধু একই custom alias (slug) দুইবার থাকলে দ্বিতীয়টা বাদ যাবে। একই Destination বারবার থাকলে বাদ যাবে না।</li>
+          <li><b>Title আর alias:</b> English টাইটেল থেকে clean slug বানানো হয়; বাংলা বা অন্য ভাষার টাইটেলে random code হয়। একই slug দুইবার হলে -2, -3 যোগ করে আলাদা করা হয়, বাদ দেওয়া হয় না। Custom alias দিলে সেটাই ব্যবহার করা হয় (৫–৪৮ অক্ষর, a-z, 0-9, -, _)।</li>
+          <li><b>ফরম্যাট:</b> প্রতি লাইনে <code>title,destination,slug</code> — কমা বা ট্যাব দিয়ে আলাদা করুন। slug খালি রাখা যায়। শুধু একটা URL লিখলেও চলবে — সেটাই টাইটেল হবে। হেডার লাইন (<code>title,destination,slug</code>) থাকলে সেটা বাদ দেওয়া হয়। খালি লাইন বাদ দেওয়া হয়।</li>
+          <li><b>সীমা:</b> একবারে সর্বোচ্চ ১০০টি সারি। লিংকগুলো Available বা Waiting for review হিসেবে যোগ হয়।</li>
+        </ul>
+      </div>
       <hr>
       <h3>CSV Upload</h3>
-      <p class="muted small">Upload a .csv file with columns <code>title,destination,slug</code> (header row optional). Same rules as paste.</p>
+      <p class="muted small">Upload a .csv file with columns <code>title,destination,slug</code> (header row optional). Same rules as paste — একই Destination-এ আলাদা আলাদা Title থাকলেও সবগুলো বানানো হবে।</p>
       <div class="row">
         <input type="file" id="csvFile" accept=".csv,text/csv">
         <button class="btn btn-primary" type="button" id="csvUploadBtn">Generate</button>
