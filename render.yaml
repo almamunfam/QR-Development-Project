@@ -1,0 +1,16 @@
+# Dynamic QR Manager — Render Blueprint (free tier, no card needed)
+# Push this file to the repo, then create the service from it on render.com.
+# The app already reads PORT, SESSION_SECRET and BASE_URL from the environment
+# (see src/config.js), so no code change is needed.
+services:
+  - type: web
+    name: dynamic-qr-manager
+    env: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SESSION_SECRET
+        generateValue: true
