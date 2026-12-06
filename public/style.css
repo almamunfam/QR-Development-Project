@@ -42,6 +42,10 @@ td a{color:#0b5ed7;word-break:break-all}
 .tile{padding:8px 12px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;cursor:pointer;font-size:14px}
 .tile.active{background:#0f2a4a;color:#fff}
 .selbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#eef6ff;border-radius:10px;padding:10px;margin:12px 0}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.selectall-row{margin:12px 0 0}
+.selectall-row label{display:flex;align-items:center;gap:8px;font-weight:600;margin:0}
+.selectall-row input{width:auto;margin:0}
 .pager{display:flex;gap:12px;align-items:center;justify-content:center;margin-top:14px}
 .hint{font-size:12px;color:#667085;font-weight:400}
 .how{margin-top:14px}
