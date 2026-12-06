@@ -161,6 +161,8 @@
           <button id="searchBtn" class="btn">Search</button>
         </div>
       </div>
+      <div class="my-layout">
+      <div class="folders-panel">
       <div class="folder-tiles" id="folderTiles"></div>
       <div class="toolbar">
         <div class="tools">
@@ -174,6 +176,8 @@
           <button id="newFolderBtn" class="btn btn-primary">+ New folder</button>
         </div>
       </div>
+      </div>
+      <div class="links-panel">
       <div id="selBar" class="selbar">
         <span id="selCount">0 item selected</span>
         <button class="btn" id="moveSelBtn">Move to folder</button>
@@ -186,14 +190,12 @@
       </div>
       <div id="listMsg" class="msg hidden"></div>
       <div class="selectall-row"><label><input type="checkbox" id="selectAllTop"> Select all links</label></div>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th><input type="checkbox" id="selectAll"></th><th>Link</th><th>Destination</th><th>Availability</th><th>Scans</th><th>Actions</th></tr></thead>
-          <tbody id="linksBody"></tbody>
-        </table>
-      </div>
+      <input type="checkbox" id="selectAll" class="hidden" aria-hidden="true" tabindex="-1">
+      <div id="linksBody" class="link-list"></div>
       <p id="emptyMsg" class="muted hidden">এখনো কোনো লিংক নেই। Create ট্যাব থেকে প্রথম লিংকটি বানান।</p>
       <div class="pager"><button id="prevPage" class="btn">Previous</button><span id="pageInfo"></span><button id="nextPage" class="btn">Next</button></div>
+      </div>
+      </div>
     </div>
 
     <!-- TRASH -->
@@ -208,12 +210,8 @@
         <button class="btn" id="trashClearBtn">Clear</button>
       </div>
       <div class="selectall-row"><label><input type="checkbox" id="trashSelectAllTop"> Select all links</label></div>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th><input type="checkbox" id="trashSelectAll"></th><th>Link</th><th>Destination</th><th>Availability</th><th>Scans</th><th>Actions</th></tr></thead>
-          <tbody id="trashBody"></tbody>
-        </table>
-      </div>
+      <input type="checkbox" id="trashSelectAll" class="hidden" aria-hidden="true" tabindex="-1">
+      <div id="trashBody" class="link-list"></div>
       <p id="trashEmpty" class="muted hidden">Trash is empty.</p>
       <div id="trashedFolders"></div>
     </div>
@@ -355,7 +353,7 @@
   <p id="planCurrent"></p>
   <p id="planUsage" class="muted"></p>
   <div id="planTable" class="table-wrap"></div>
-  <div class="card" style="background:#fff7e6">
+  <div class="card" style="background:var(--accent-soft);border-color:rgba(45,212,191,.3)">
     <b>প্ল্যান বদলাতে চান?</b>
     <p>নিজে প্ল্যান বদলানো যায় না — অনুরোধ পাঠান, অ্যাডমিন অনুমোদন করলে প্ল্যান বদলে যাবে।</p>
     <label>কোন প্ল্যান চান?
