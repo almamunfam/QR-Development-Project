@@ -47,6 +47,7 @@ function adminUserRow(u) {
     id: u.id, name: u.name || '', email: u.email,
     role: u.role || 'user', plan: u.plan || 'free',
     memberRole: u.memberRole || u.plan || 'free',
+    accessRole: u.accessRole || 'editor',
     status: u.status || 'active',
     linksCount: links.length,
     activeLinks: links.filter(l => !l.trash).length,
