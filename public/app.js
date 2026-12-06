@@ -43,12 +43,40 @@ async function loadMe(){
 }
 
 // ---- Tabs ----
-$$('.main-tabs .tab').forEach(b=>b.onclick=()=>{
-  $$('.main-tabs .tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');
-  view=b.dataset.view;
-  ['my','trash','create','bulk'].forEach(v=>$('#view-'+v).classList.toggle('hidden',v!==view));
-  if(view==='my')loadLinks(); if(view==='trash')loadTrash();
-});
+function showView(v){
+  $$('.main-tabs .tab').forEach(x=>x.classList.toggle('active',x.dataset.view===v));
+  view=v;
+  ['my','trash','create','bulk'].forEach(x=>$('#view-'+x).classList.toggle('hidden',x!==v));
+  if(v==='my')return loadLinks();
+  if(v==='trash')return loadTrash();
+  return Promise.resolve();
+}
+$$('.main-tabs .tab').forEach(b=>b.onclick=()=>showView(b.dataset.view));
+
+// After a bulk create (paste or CSV upload), jump to My links and tick
+// ONLY the newly created links, so the bulk bar (Move / Delete / Export
+// CSV / QR ZIP ...) is ready for them right away. The ids come from the
+// create response itself — this never selects all links on the page.
+// Returns true when it navigated, false when nothing was created (caller
+// then stays on the Bulk view so the summary stays visible).
+async function goToMyLinksWithNewLinks(createdLinks, summaryHtml){
+  const ids=(createdLinks||[]).map(l=>l&&l.id).filter(Boolean);
+  if(!ids.length)return false;
+  // Exactly the new links are selected — nothing else.
+  selected=new Set(ids);
+  // Clear folder/search/page filters so the new links are visible: the
+  // list is newest-first, a bulk create is at most 100 rows and a page
+  // holds 100, so they are all on page 1 after this reset.
+  currentFolder='';page=1;$('#searchInput').value='';
+  if(summaryHtml){const m=$('#listMsg');m.innerHTML=summaryHtml;m.className='msg ok';m.classList.remove('hidden');}
+  await showView('my');
+  await loadFolders();
+  const allBox=$('#selectAll');
+  if(allBox)allBox.checked=currentLinks.length>0&&currentLinks.every(l=>selected.has(l.id));
+  updateSelBar();
+  const v=$('#view-my');if(v&&v.scrollIntoView)v.scrollIntoView({behavior:'smooth',block:'start'});
+  return true;
+}
 
 // ---- Folders ----
 async function loadFolders(){
@@ -112,9 +140,11 @@ $('#createForm').onsubmit=async e=>{
 
 // ---- Bulk paste + CSV import ----
 function showBulkResult(el, d){
-  // Summary + every invalid line with its line number and reason.
+  // Summary + every skipped (alias already exists) and invalid line,
+  // each with its line number and reason.
   let html=`<b>${esc(d.summary||`${d.created}টি বানানো হয়েছে`)}</b>`;
   if(d.note)html+=`<br>${esc(d.note)}`;
+  if(d.skipped&&d.skipped.length)html+='<br>বাদ গেছে (আগে থেকেই আছে):<br>'+d.skipped.map(x=>`লাইন ${x.lineNo}: ${esc(x.alias)} — ${esc(x.error)}`).join('<br>');
   if(d.invalid&&d.invalid.length)html+='<br>ভুল লাইন:<br>'+d.invalid.map(x=>`লাইন ${x.lineNo}: ${esc(x.error)}`).join('<br>');
   showMsg(el,'','ok');el.innerHTML=html;
 }
@@ -134,7 +164,11 @@ $('#bulkForm').onsubmit=async e=>{
   try{
     const d=await api('/api/links/bulk',{method:'POST',body:JSON.stringify({text:fd.get('text'),folder:fd.get('folder')})});
     showBulkResult($('#bulkMsg'), d);
-    e.target.reset();await loadFolders();await loadLinks();
+    const summaryHtml=$('#bulkMsg').innerHTML;
+    e.target.reset();
+    // New links created: go to My links with exactly those links ticked.
+    // Nothing created (all skipped/invalid): stay here so the summary stays visible.
+    if(!(await goToMyLinksWithNewLinks(d.links, summaryHtml))){await loadFolders();await loadLinks();}
   }catch(err){showMsg($('#bulkMsg'),err.message,'error');}
 };
 $('#csvUploadBtn').onclick=async()=>{
@@ -145,9 +179,14 @@ $('#csvUploadBtn').onclick=async()=>{
     const r=await fetch('/api/links/bulk/upload',{method:'POST',body:fd});
     const d=await r.json();if(!r.ok)throw new Error(d.error||'আপলোড হয়নি।');
     let html=`<b>${esc(d.summary||'')}</b>`;
+    if(d.skipped&&d.skipped.length)html+='<br>বাদ গেছে (আগে থেকেই আছে):<br>'+d.skipped.map(x=>`লাইন ${x.lineNo}: ${esc(x.alias)} — ${esc(x.error)}`).join('<br>');
     if(d.invalid&&d.invalid.length)html+='<br>ভুল লাইন:<br>'+d.invalid.map(x=>`লাইন ${x.lineNo}: ${esc(x.error)}`).join('<br>');
     showMsg($('#csvResult'),'', 'ok');$('#csvResult').innerHTML=html;
-    await loadFolders();await loadLinks();
+    const summaryHtml=$('#csvResult').innerHTML;
+    $('#csvFile').value='';
+    // New links created: go to My links with exactly those links ticked.
+    // Nothing created (all skipped/invalid): stay here so the summary stays visible.
+    if(!(await goToMyLinksWithNewLinks(d.links, summaryHtml))){await loadFolders();await loadLinks();}
   }catch(err){showMsg($('#csvResult'),err.message,'error');}
 };
 
