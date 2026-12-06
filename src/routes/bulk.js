@@ -42,7 +42,7 @@ function bulkResponse(result) {
   };
 }
 // Paste textbox: {text, folder}
-router.post('/', auth.requireAuth, (req, res) => {
+router.post('/', auth.requireAuth, auth.requireEditor, (req, res) => {
   const user = auth.currentUser(req);
   const text = String((req.body || {}).text || '').replace(/^\uFEFF/, '');
   if (!text.trim()) return res.status(400).json({ error: 'কমপক্ষে এক লাইন লিখুন। ফরম্যাট: title,destination,slug' });
@@ -77,7 +77,7 @@ function decodeCsvBuffer(buf) {
 }
 // CSV Upload: multipart file field "file" (+ folder field). Header row optional.
 // Also accepts {text} JSON for clients that read the file themselves.
-router.post('/upload', auth.requireAuth, upload.single('file'), (req, res) => {
+router.post('/upload', auth.requireAuth, auth.requireEditor, upload.single('file'), (req, res) => {
   const user = auth.currentUser(req);
   let text = '';
   if (req.file) text = decodeCsvBuffer(req.file.buffer);
