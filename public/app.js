@@ -33,11 +33,22 @@ $('#authForm').onsubmit=async e=>{
 $('#logoutBtn').onclick=async()=>{await fetch('/api/auth/logout',{method:'POST'});location.reload();};
 $('#refreshBtn').onclick=async()=>{await loadFolders();await loadLinks();await loadTrash();toast('Account refreshed. Safe URLs are ready immediately.');};
 
+let currentRole='user';
 async function loadMe(){
   try{
-    const d=await api('/api/auth/me');currentPlan=d.user.plan||'free';
-    $('#userEmail').textContent=d.user.email+' ('+(currentPlan==='standard'?'Digital Standard':currentPlan==='vip'?'QR VIP':'Free')+')';
+    const d=await api('/api/auth/me');currentPlan=d.user.plan||'free';currentRole=d.user.role||'user';
+    $('#userEmail').textContent=d.user.email+' ('+(currentPlan==='standard'?'Digital Standard':currentPlan==='vip'?'QR VIP':'Free')+')'+(currentRole==='admin'?' — Admin':'');
     $('#userBox').classList.remove('hidden');$('#authView').classList.add('hidden');$('#dashView').classList.remove('hidden');
+    if(currentRole==='admin'){
+      // Admin logs into the Admin Dashboard instead of the normal dashboard.
+      // Normal tabs are hidden from admins; the Admin tab is shown instead.
+      $('#adminTab').classList.remove('hidden');
+      $$('.main-tabs .tab').forEach(x=>{if(x.dataset.view!=='admin')x.classList.add('hidden');});
+      $('#planBtn').classList.add('hidden');
+      await showView('admin');
+      return;
+    }
+    $('#adminTab').classList.add('hidden');
     await loadFolders();await loadLinks();await loadTrash();
   }catch{$('#authView').classList.remove('hidden');$('#dashView').classList.add('hidden');}
 }
@@ -46,9 +57,10 @@ async function loadMe(){
 function showView(v){
   $$('.main-tabs .tab').forEach(x=>x.classList.toggle('active',x.dataset.view===v));
   view=v;
-  ['my','trash','create','bulk'].forEach(x=>$('#view-'+x).classList.toggle('hidden',x!==v));
+  ['my','trash','create','bulk','admin'].forEach(x=>$('#view-'+x).classList.toggle('hidden',x!==v));
   if(v==='my')return loadLinks();
   if(v==='trash')return loadTrash();
+  if(v==='admin')return loadAdmin();
   return Promise.resolve();
 }
 $$('.main-tabs .tab').forEach(b=>b.onclick=()=>showView(b.dataset.view));
@@ -450,22 +462,81 @@ $('#editForm').onsubmit=async e=>{
   }catch(err){showMsg($('#editMsg'),err.message,'error');}
 };
 
+// ---- Admin dashboard (admins only) ----
+// Read-only on user data: the admin UI has NO edit/delete buttons for
+// user links, folders or accounts — only plan/role change and block/unblock.
+async function loadAdmin(){
+  try{
+    const s=await api('/api/admin/stats');
+    $('#adminStats').innerHTML=[
+      ['মোট ইউজার',s.stats.totalUsers],['মোট লিংক',s.stats.totalLinks],
+      ['মোট স্ক্যান',s.stats.totalScans],['এই মাসের স্ক্যান',s.stats.scansThisMonth],
+      ['নতুন ইউজার (৭ দিন)',s.stats.newUsers7d],['বন্ধ অ্যাকাউন্ট',s.stats.blockedUsers],
+    ].map(([k,v])=>`<div class="card"><b>${esc(k)}</b><p style="font-size:28px;margin:4px 0">${v}</p></div>`).join('');
+    const u=await api('/api/admin/users');
+    $('#adminUsersBody').innerHTML=u.users.map(x=>`<tr>
+      <td>${esc(x.name||'')}<br><small>${esc(x.email)}</small><br><small>Joined: ${esc((x.createdAt||'').slice(0,10))}</small></td>
+      <td>${esc(x.role==='admin'?'Admin':(x.memberRole||x.plan))}<br><small>${esc(x.plan)}</small></td>
+      <td>${x.linksCount} (${x.activeLinks} active)</td><td><b>${x.scans}</b></td>
+      <td>${esc(x.status)}</td>
+      <td>${x.role==='admin'?'—':`<button class="btn" onclick="viewAdminUser('${x.id}')">দেখুন</button>
+        <select onchange="adminSetPlan('${x.id}',this.value)"><option value="">প্ল্যান বদলান…</option><option value="free">Free</option><option value="standard">Digital Standard</option><option value="vip">QR VIP</option></select>
+        <button class="btn ${x.status==='blocked'?'':'btn-danger'}" onclick="adminToggleStatus('${x.id}','${x.status}')">${x.status==='blocked'?'চালু করুন':'বন্ধ করুন'}</button>`}</td>
+    </tr>`).join('');
+    const r=await api('/api/admin/plan-requests?status=pending');
+    $('#adminRequests').innerHTML=r.requests.length?r.requests.map(x=>`<p>${esc(x.email)}: ${esc(x.fromPlan)} → <b>${esc(x.toPlan)}</b> (${esc((x.createdAt||'').slice(0,10))})
+      <button class="btn btn-primary" onclick="adminDecideRequest('${x.id}','approve')">Approve</button>
+      <button class="btn btn-danger" onclick="adminDecideRequest('${x.id}','reject')">Reject</button></p>`).join(''):'<p class="muted">কোনো pending অনুরোধ নেই।</p>';
+    const a=await api('/api/admin/activity?limit=50');
+    $('#adminActivity').innerHTML=a.activity.map(x=>`<p><small>${esc((x.createdAt||'').replace('T',' ').slice(0,19))}</small> — <b>${esc(x.email||'')}</b> ${esc(x.action)}: ${esc(x.details||'')}</p>`).join('')||'<p class="muted">এখনো কোনো অ্যাক্টিভিটি নেই।</p>';
+  }catch(err){showMsg($('#adminMsg'),err.message,'error');}
+}
+window.viewAdminUser=async id=>{
+  const d=await api('/api/admin/users/'+id);
+  $('#adminDetailTitle').textContent='ইউজার: '+d.user.email+' (read-only)';
+  $('#adminDetailLinks').innerHTML=d.links.map(l=>`<tr><td>${esc(l.label)}</td><td><a href="${l.shortUrl}" target="_blank" rel="noopener">${l.shortUrl}</a></td><td>${esc(l.destination)}</td><td><b>${l.scans}</b></td><td>${esc(l.availability||'Available')}</td></tr>`).join('')||'<tr><td colspan="5">কোনো লিংক নেই।</td></tr>';
+  $('#adminDetailActivity').innerHTML=d.activity.map(x=>`<p><small>${esc((x.createdAt||'').replace('T',' ').slice(0,19))}</small> — ${esc(x.action)}: ${esc(x.details||'')}</p>`).join('')||'<p class="muted">কোনো অ্যাক্টিভিটি নেই।</p>';
+  $('#adminUserDetail').classList.remove('hidden');
+};
+window.adminSetPlan=async(id,plan)=>{
+  if(!plan)return;
+  try{await api('/api/admin/users/'+id+'/plan',{method:'POST',body:JSON.stringify({plan})});toast('প্ল্যান বদলানো হয়েছে।');await loadAdmin();}
+  catch(err){alert(err.message);await loadAdmin();}
+};
+window.adminToggleStatus=async(id,status)=>{
+  const next=status==='blocked'?'active':'blocked';
+  if(!confirm(status==='blocked'?'এই অ্যাকাউন্ট চালু করবেন?':'এই অ্যাকাউন্ট বন্ধ করবেন? লগইন আর লিংক বানানো বন্ধ হবে, কিন্তু আগের লিংকগুলো মুছবে না।'))return;
+  try{await api('/api/admin/users/'+id+'/status',{method:'POST',body:JSON.stringify({status:next})});toast(next==='blocked'?'অ্যাকাউন্ট বন্ধ করা হয়েছে।':'অ্যাকাউন্ট চালু করা হয়েছে।');await loadAdmin();}
+  catch(err){alert(err.message);}
+};
+window.adminDecideRequest=async(id,decision)=>{
+  try{await api('/api/admin/plan-requests/'+id+'/'+decision,{method:'POST'});toast(decision==='approve'?'অনুরোধ অনুমোদন করা হয়েছে — প্ল্যান বদলে গেছে।':'অনুরোধ বাতিল করা হয়েছে।');await loadAdmin();}
+  catch(err){alert(err.message);}
+};
+
 // ---- Membership ----
+// The plan dialog shows the current plan + a REQUEST option only.
+// Direct plan change is gone: the buttons that used to change the plan
+// immediately were removed (2026-12-06, Al's rule).
 $('#planBtn').onclick=async()=>{
   const d=await api('/api/plans/me');
   $('#planCurrent').textContent='Current plan: '+d.plan.name;
   $('#planUsage').textContent=d.usage.usageText+' · Redirects: '+d.plan.redirectsPerMonth;
   const rows=[['Feature','Free','Digital Standard','QR VIP']].concat(d.comparison);
   $('#planTable').innerHTML='<table><thead><tr>'+rows[0].map(h=>`<th>${h}</th>`).join('')+'</tr></thead><tbody>'+rows.slice(1).map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')+'</tbody></table>';
+  const pend=d.pendingRequest;
+  const pm=$('#planPendingMsg');
+  if(pend){pm.textContent=`আপনার অনুরোধ pending আছে: ${pend.toPlan} (${(pend.createdAt||'').slice(0,10)}) — অ্যাডমিন সিদ্ধান্ত নিলে প্ল্যান বদলে যাবে।`;pm.classList.remove('hidden');}
+  else pm.classList.add('hidden');
   openModal('planModal');
 };
-$('#getVipBtn').onclick=async()=>{
-  await api('/api/plans',{method:'POST',body:JSON.stringify({plan:'vip'})});
-  showMsg($('#planMsg'),'QR VIP activated (demo, no payment in v2).','ok');await loadMe();
-};
-$('#manageStdBtn').onclick=async()=>{
-  await api('/api/plans',{method:'POST',body:JSON.stringify({plan:'standard'})});
-  showMsg($('#planMsg'),'Digital Standard activated (demo, no payment in v2).','ok');await loadMe();
+$('#requestPlanBtn').onclick=async()=>{
+  const plan=$('#planRequestSelect').value;
+  try{
+    await api('/api/plans/request',{method:'POST',body:JSON.stringify({plan})});
+    showMsg($('#planMsg'),'অনুরোধ পাঠানো হয়েছে। অ্যাডমিন অনুমোদন করলে প্ল্যান বদলে যাবে।','ok');
+    await loadMe();
+  }catch(err){showMsg($('#planMsg'),err.message,'error');}
 };
 
 loadMe();
