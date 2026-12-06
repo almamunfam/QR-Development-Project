@@ -44,6 +44,33 @@
       <button class="tab" data-view="trash">Trash</button>
       <button class="tab" data-view="create">Create QR &amp; link</button>
       <button class="tab" data-view="bulk">Bulk create</button>
+      <button class="tab hidden" data-view="admin" id="adminTab">Admin</button>
+    </div>
+
+    <!-- ADMIN DASHBOARD (admins only — normal users never see this tab) -->
+    <div id="view-admin" class="card view hidden">
+      <h2>Admin Dashboard</h2>
+      <p class="muted small">অ্যাডমিন শুধু দেখতে পারে আর প্ল্যান/রোল বদলাতে ও অ্যাকাউন্ট বন্ধ/চালু করতে পারে। ইউজারের লিংক, ফোল্ডার বা ডেটা এডিট/ডিলিট করার অপশন অ্যাডমিনের নেই — সেটা শুধু ইউজার নিজেই পারে।</p>
+      <div id="adminMsg" class="msg hidden"></div>
+      <div class="grid2" id="adminStats"></div>
+      <h3>প্ল্যান বদলের অনুরোধ (Pending)</h3>
+      <div id="adminRequests"><p class="muted">কোনো pending অনুরোধ নেই।</p></div>
+      <h3>ইউজাররা</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>ইউজার</th><th>রোল / প্ল্যান</th><th>লিংক</th><th>স্ক্যান</th><th>স্ট্যাটাস</th><th>অ্যাকশন</th></tr></thead>
+        <tbody id="adminUsersBody"></tbody>
+      </table></div>
+      <div id="adminUserDetail" class="hidden">
+        <h3 id="adminDetailTitle"></h3>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Label</th><th>Short link</th><th>Destination</th><th>Scans</th><th>Availability</th></tr></thead>
+          <tbody id="adminDetailLinks"></tbody>
+        </table></div>
+        <h4>এই ইউজারের অ্যাক্টিভিটি</h4>
+        <div id="adminDetailActivity"></div>
+      </div>
+      <h3>সাম্প্রতিক অ্যাক্টিভিটি</h3>
+      <div id="adminActivity"></div>
     </div>
 
     <!-- CREATE -->
@@ -309,11 +336,16 @@
   <p id="planUsage" class="muted"></p>
   <div id="planTable" class="table-wrap"></div>
   <div class="card" style="background:#fff7e6">
-    <b>QR VIP</b>
-    <p>QR VIP is an add-on for your existing membership. Get unlimited stored links and faster review of new URLs.</p>
-    <p><b>৳2,000 for 30 days</b></p>
-    <p class="muted small">VIP adds to your current plan. Your Digital Standard limits stay until you buy or renew VIP. New links stay inside the current plan until you activate VIP.</p>
-    <div class="row"><button class="btn btn-primary" id="getVipBtn">Get QR VIP</button><button class="btn" id="manageStdBtn">Manage Digital membership</button></div>
+    <b>প্ল্যান বদলাতে চান?</b>
+    <p>নিজে প্ল্যান বদলানো যায় না — অনুরোধ পাঠান, অ্যাডমিন অনুমোদন করলে প্ল্যান বদলে যাবে।</p>
+    <label>কোন প্ল্যান চান?
+      <select id="planRequestSelect">
+        <option value="standard">Digital Standard</option>
+        <option value="vip">QR VIP — ৳2,000 for 30 days</option>
+      </select>
+    </label>
+    <div class="row"><button class="btn btn-primary" id="requestPlanBtn">Request plan change</button></div>
+    <p id="planPendingMsg" class="muted small hidden"></p>
   </div>
   <p id="planMsg" class="msg hidden"></p>
 </div></div>
