@@ -242,18 +242,24 @@ async function loadLinks(){
   updateSelBar();
 }
 function rowHtml(l,trash){
-  return `<tr>
-    <td><input type="checkbox" class="rowSel" data-id="${l.id}" data-trash="${trash?1:0}" ${ (trash?trashSelected:selected).has(l.id)?'checked':''}></td>
-    <td><a href="${l.shortUrl}" target="_blank" rel="noopener">${l.shortUrl}</a><br><small>${esc(l.label)}</small><br>
-      <button class="btn" onclick="copyLink('${l.shortUrl}')">📋 Copy</button></td>
-    <td><a href="${esc(l.destination)}" target="_blank" rel="noopener">${esc(l.destination)}</a></td>
-    <td>${esc(l.availability||'Available')}</td>
-    <td><b>${l.scans}</b></td>
-    <td><div class="actions">
-    ${trash
+  const avail=l.availability||'Available';
+  const pillCls=avail==='Available'?'pill-available':'pill-waiting';
+  return `<article class="link-card">
+    <input type="checkbox" class="rowSel card-check" data-id="${l.id}" data-trash="${trash?1:0}" ${ (trash?trashSelected:selected).has(l.id)?'checked':''} aria-label="Select ${esc(l.label)}">
+    <img class="qr-thumb" src="/api/links/${l.id}/qr.png?size=160" alt="QR code for ${esc(l.label)}" loading="lazy">
+    <div class="link-main">
+      <div class="link-title">${esc(l.label)}</div>
+      <a class="link-short" href="${l.shortUrl}" target="_blank" rel="noopener">${l.shortUrl}</a>
+      <div class="link-dest">→ <a href="${esc(l.destination)}" target="_blank" rel="noopener">${esc(l.destination)}</a></div>
+      <div class="link-meta"><span class="pill ${pillCls}">${esc(avail)}</span><span>Scans <b>${l.scans}</b></span>${l.folder?`<span>📁 ${esc(l.folder)}</span>`:''}</div>
+      <div class="actions">
+        <button class="btn" onclick="copyLink('${l.shortUrl}')">📋 Copy</button>
+      ${trash
       ? `<button class="btn" onclick="restoreLink('${l.id}')">↩️ Restore</button><button class="btn btn-danger" onclick="permanentDelete('${l.id}')">চিরতরে মুছুন</button>`
       : `<button class="btn" onclick="showQR('${l.id}')">QR দেখুন</button><button class="btn" onclick="editLink('${l.id}')">✏️ Edit</button><a class="btn" href="/api/links/${l.id}/qr.png" download>PNG</a><a class="btn" href="/api/links/${l.id}/qr.svg" download>SVG</a><button class="btn btn-danger" onclick="trashLink('${l.id}')">🗑️ Delete</button>`}
-    </div></td></tr>`;
+      </div>
+    </div>
+  </article>`;
 }
 document.addEventListener('change',e=>{
   if(e.target.classList.contains('rowSel')){
