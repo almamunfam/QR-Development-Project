@@ -11,6 +11,8 @@ const router = express.Router();
 const multer = require('multer');
 const auth = require('../auth');
 const { createBulk } = require('../links');
+const { can, cannotMsg } = require('../plans');
+const { logActivity } = require('../activity');
 const { BULK_MAX_ROWS } = require('../config');
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024 } });
 
@@ -44,9 +46,13 @@ router.post('/', auth.requireAuth, (req, res) => {
   const user = auth.currentUser(req);
   const text = String((req.body || {}).text || '').replace(/^\uFEFF/, '');
   if (!text.trim()) return res.status(400).json({ error: 'কমপক্ষে এক লাইন লিখুন। ফরম্যাট: title,destination,slug' });
+  // Role check (server-side): a role without Bulk gets 403 here too,
+  // even if the client calls this API directly.
+  if (!can(user, 'bulk')) return res.status(403).json({ error: cannotMsg('bulk') });
   const rows = text.split(/\r?\n/); // CRLF and LF both work
   const result = createBulk(user, rows, (req.body || {}).folder || '', req);
   if (result.error) return res.status(result.status || 403).json({ error: result.error });
+  if (result.created.length) logActivity(user, 'bulk_create', `Bulk create: ${result.created.length}টি লিংক বানানো হয়েছে`);
   // Nothing usable at all (e.g. only a header row, or only blank lines):
   // say so clearly instead of reporting "0 created" as a success.
   if (result.totalRows === 0) {
@@ -79,9 +85,11 @@ router.post('/upload', auth.requireAuth, upload.single('file'), (req, res) => {
   else if (req.body && req.body.csvText) text = String(req.body.csvText);
   text = text.replace(/^\uFEFF/, ''); // Excel BOM
   if (!text.trim()) return res.status(400).json({ error: 'একটা .csv ফাইল আপলোড করুন (title,destination,slug)।' });
+  if (!can(user, 'bulk')) return res.status(403).json({ error: cannotMsg('bulk') });
   const rows = text.split(/\r?\n/).slice(0, 1000); // createBulk enforces BULK_MAX_ROWS
   const result = createBulk(user, rows, (req.body || {}).folder || '', req);
   if (result.error) return res.status(result.status || 403).json({ error: result.error });
+  if (result.created.length) logActivity(user, 'bulk_create', `CSV upload: ${result.created.length}টি লিংক বানানো হয়েছে`);
   if (result.totalRows === 0) {
     return res.status(400).json({ error: 'ফাইলে কোনো সারি পাওয়া যায়নি! ফরম্যাট: title,destination,slug — হেডার লাইন ছাড়া অন্তত একটা লাইন থাকতে হবে।' });
   }
