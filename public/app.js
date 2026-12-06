@@ -111,13 +111,29 @@ $('#createForm').onsubmit=async e=>{
 };
 
 // ---- Bulk paste + CSV import ----
-$('#sampleBtn').onclick=async()=>{window.location='/api/links/bulk/sample';};
+function showBulkResult(el, d){
+  // Summary + every invalid line with its line number and reason.
+  let html=`<b>${esc(d.summary||`${d.created}টি বানানো হয়েছে`)}</b>`;
+  if(d.note)html+=`<br>${esc(d.note)}`;
+  if(d.invalid&&d.invalid.length)html+='<br>ভুল লাইন:<br>'+d.invalid.map(x=>`লাইন ${x.lineNo}: ${esc(x.error)}`).join('<br>');
+  showMsg(el,'','ok');el.innerHTML=html;
+}
+// Sample CSV fills the Rows textbox (so Create links works on it right away).
+// It shows the new rule: several titles sharing ONE destination, each gets its own link + QR.
+$('#sampleBtn').onclick=async()=>{
+  try{
+    const r=await fetch('/api/links/bulk/sample');
+    const text=await r.text();
+    $('#bulkForm').text.value=text;
+    showMsg($('#bulkMsg'),'নমুনা বসানো হয়েছে — Create links চাপলেই সবগুলো বানানো হবে।','ok');
+  }catch{showMsg($('#bulkMsg'),'নমুনা আনতে পারিনি, আবার চেষ্টা করুন।','error');}
+};
 $('#clearBulkBtn').onclick=()=>{$('#bulkForm').reset();hideMsg($('#bulkMsg'));};
 $('#bulkForm').onsubmit=async e=>{
   e.preventDefault();const fd=new FormData(e.target);
   try{
     const d=await api('/api/links/bulk',{method:'POST',body:JSON.stringify({text:fd.get('text'),folder:fd.get('folder')})});
-    showMsg($('#bulkMsg'),`${d.created}টি বানানো হয়েছে, ${d.skippedDuplicates}টি ডুপ্লিকেট বাদ গেছে, ${d.invalid.length}টি লাইন ভুল ছিল।`,'ok');
+    showBulkResult($('#bulkMsg'), d);
     e.target.reset();await loadFolders();await loadLinks();
   }catch(err){showMsg($('#bulkMsg'),err.message,'error');}
 };
