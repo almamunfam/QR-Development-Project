@@ -45,9 +45,12 @@ router.post('/', auth.requireAuth, (req, res) => {
     // Free: Random only — custom alias is ignored, a slug/random alias is used.
   } else if (custom) {
     if (!isValidAlias(custom)) return res.status(400).json({ error: 'Alias ৫–৪৮ অক্ষরের হতে হবে, শুধু ছোট হাতের অক্ষর, সংখ্যা, - বা _ ব্যবহার করা যাবে।' });
-    if (links.some(l => l.alias === custom)) return res.status(400).json({ error: 'এই alias already ব্যবহার করা হয়েছে। অন্য alias দিন।' });
+    if (links.some(l => l.alias === custom)) return res.status(400).json({ error: 'এই নামের লিংক আগে থেকেই আছে' });
   }
   const a = custom && plan.customAlias ? custom : aliasForLabel(String(label).trim(), links, '', plan.customAlias);
+  // The alias is exactly the title's slug — no -2/-3 suffix is ever added.
+  // If it is already taken, reject instead of creating a numbered copy.
+  if (links.some(l => l.alias === a)) return res.status(400).json({ error: 'এই নামের লিংক আগে থেকেই আছে' });
   const link = {
     id: crypto.randomUUID(), userId: user.id,
     label: String(label).trim(), destination: String(destination).trim(),
