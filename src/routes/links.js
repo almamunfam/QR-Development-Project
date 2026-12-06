@@ -5,7 +5,9 @@ const router = express.Router();
 const crypto = require('crypto');
 const store = require('../store');
 const auth = require('../auth');
-const { planOf } = require('../plans');
+const { planOf, can, cannotMsg } = require('../plans');
+const { logActivity } = require('../activity');
+const { forbidAdminTouchingOthers } = require('../admin');
 const { PAGE_SIZE } = require('../config');
 const { isValidUrl, availabilityFor } = require('../validate');
 const { aliasForLabel, isValidAlias, shortUrl, withShort, csvEscape } = require('../links');
@@ -41,9 +43,10 @@ router.post('/', auth.requireAuth, (req, res) => {
   const stored = links.filter(l => l.userId === user.id).length;
   if (stored >= plan.storedLinks) return res.status(403).json({ error: `তোমার ${plan.name} প্ল্যানে আর লিংক বানানো যাবে না (${stored} / ${plan.storedLinks === Infinity ? 'Unlimited' : plan.storedLinks})।` });
   const custom = String(alias || '').trim().toLowerCase();
-  if (custom && !plan.customAlias) {
-    // Free: Random only — custom alias is ignored, a slug/random alias is used.
-  } else if (custom) {
+  // Role check: a role without Custom alias may not use one at all —
+  // the request is refused (403), not silently ignored.
+  if (custom && !can(user, 'customAlias')) return res.status(403).json({ error: cannotMsg('customAlias') });
+  if (custom) {
     if (!isValidAlias(custom)) return res.status(400).json({ error: 'Alias ৫–৪৮ অক্ষরের হতে হবে, শুধু ছোট হাতের অক্ষর, সংখ্যা, - বা _ ব্যবহার করা যাবে।' });
     if (links.some(l => l.alias === custom)) return res.status(400).json({ error: 'এই নামের লিংক আগে থেকেই আছে' });
   }
@@ -59,12 +62,16 @@ router.post('/', auth.requireAuth, (req, res) => {
     createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
   };
   links.push(link); store.saveLinks(links);
+  logActivity(user, 'link_create', `লিংক বানানো হয়েছে: ${link.label} (${link.alias})`);
   res.status(201).json({ link: withShort(req, link) });
 });
 
 // PUT /api/links/:id — Edit link (alias may change; QR stays the same short-URL host)
 router.put('/:id', auth.requireAuth, (req, res) => {
   const links = store.getLinks();
+  const found = links.find(l => l.id === req.params.id);
+  // Admin touching someone else's link: 403 (never edit, never silent 404).
+  if (found && forbidAdminTouchingOthers(req, res, found.userId)) return;
   const link = links.find(l => l.id === req.params.id && l.userId === req.session.userId);
   if (!link) return res.status(404).json({ error: 'লিংক পাওয়া যায়নি।' });
   const user = auth.currentUser(req); const plan = planOf(user);
@@ -88,30 +95,42 @@ router.put('/:id', auth.requireAuth, (req, res) => {
   }
   link.updatedAt = new Date().toISOString();
   store.saveLinks(links);
+  logActivity(user, 'link_edit', `লিংক এডিট করা হয়েছে: ${link.label} (${link.alias})`);
   res.json({ link: withShort(req, link) });
 });
 
 // DELETE -> Trash ; POST restore ; DELETE permanent
 router.delete('/:id', auth.requireAuth, (req, res) => {
   const links = store.getLinks();
+  const found = links.find(l => l.id === req.params.id);
+  if (found && forbidAdminTouchingOthers(req, res, found.userId)) return;
   const link = links.find(l => l.id === req.params.id && l.userId === req.session.userId);
   if (!link) return res.status(404).json({ error: 'লিংক পাওয়া যায়নি।' });
   link.trash = true; link.deletedAt = new Date().toISOString(); store.saveLinks(links);
+  logActivity(auth.currentUser(req), 'link_delete', `লিংক Trash-এ পাঠানো হয়েছে: ${link.label} (${link.alias})`);
   res.json({ ok: true });
 });
 router.post('/:id/restore', auth.requireAuth, (req, res) => {
   const links = store.getLinks();
+  const found = links.find(l => l.id === req.params.id);
+  if (found && forbidAdminTouchingOthers(req, res, found.userId)) return;
   const link = links.find(l => l.id === req.params.id && l.userId === req.session.userId);
   if (!link) return res.status(404).json({ error: 'লিংক পাওয়া যায়নি।' });
   link.trash = false; delete link.deletedAt; store.saveLinks(links);
+  logActivity(auth.currentUser(req), 'link_restore', `লিংক Restore করা হয়েছে: ${link.label} (${link.alias})`);
   res.json({ ok: true });
 });
 router.delete('/:id/permanent', auth.requireAuth, (req, res) => {
   let links = store.getLinks();
+  const found = links.find(l => l.id === req.params.id);
+  if (found && forbidAdminTouchingOthers(req, res, found.userId)) return;
   const before = links.length;
+  const target = found && found.userId === req.session.userId ? found : null;
   links = links.filter(l => !(l.id === req.params.id && l.userId === req.session.userId));
   if (links.length === before) return res.status(404).json({ error: 'লিংক পাওয়া যায়নি।' });
-  store.saveLinks(links); res.json({ ok: true });
+  store.saveLinks(links);
+  if (target) logActivity(auth.currentUser(req), 'link_permanent_delete', `লিংক চিরতরে মুছে ফেলা হয়েছে: ${target.label} (${target.alias})`);
+  res.json({ ok: true });
 });
 
 // Bulk selection bar: Move to folder / Delete / Export CSV (selected)
@@ -127,9 +146,15 @@ router.post('/bulk-action', auth.requireAuth, (req, res) => {
     if (action === 'restore') { l.trash = false; delete l.deletedAt; changed++; }
     if (action === 'permanent') { changed++; }
   }
+  // Admin bulk-action on someone else's links: 403, nothing changes.
+  const touchedOther = links.some(l => ids.includes(l.id) && l.userId !== req.session.userId);
+  if (touchedOther && auth.currentUser(req) && auth.currentUser(req).role === 'admin') {
+    return res.status(403).json({ error: 'অ্যাডমিন ইউজারের ডেটা এডিট বা ডিলিট করতে পারে না। এটা শুধু ইউজার নিজেই করতে পারবে।' });
+  }
   let out = links;
   if (action === 'permanent') out = links.filter(l => !(ids.includes(l.id) && l.userId === req.session.userId));
   store.saveLinks(out);
+  if (changed) logActivity(auth.currentUser(req), action === 'move' ? 'link_edit' : action === 'restore' ? 'link_restore' : action === 'permanent' ? 'link_permanent_delete' : 'link_delete', `বাল্ক ${action}: ${changed}টি লিংক`);
   res.json({ ok: true, changed });
 });
 
