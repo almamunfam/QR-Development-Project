@@ -19,6 +19,7 @@ app.use(express.static(config.PUBLIC_DIR));
 
 // Routers — one responsibility each, business logic lives in src/*.js
 app.use('/api/auth', require('./src/routes/auth'));
+app.use('/api/admin', require('./src/routes/admin'));
 app.use('/api/plans', require('./src/routes/plans'));
 app.use('/api/links', require('./src/routes/links'));
 app.use('/api/links/bulk', require('./src/routes/bulk'));
@@ -27,4 +28,7 @@ app.use('/api', require('./src/routes/qr'));
 app.use('/r', require('./src/routes/redirect'));
 app.get('/', (req, res) => res.sendFile(require('path').join(config.PUBLIC_DIR, 'index.html')));
 
+// Optional admin bootstrap: if ADMIN_EMAIL + ADMIN_PASSWORD are set and
+// no admin exists yet, create that admin account on first run.
+require('./src/auth').bootstrapAdminFromEnv().catch(e => console.error('admin bootstrap error', e.message));
 app.listen(config.PORT, () => console.log(`Dynamic QR Manager v2 চলছে: http://localhost:${config.PORT}`));
