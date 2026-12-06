@@ -250,17 +250,47 @@ document.addEventListener('change',e=>{
     updateSelBar();
   }
 });
-$('#selectAll').onchange=e=>{
-  selected=new Set(e.target.checked?currentLinks.map(l=>l.id):[]);loadLinks();
-};
-$('#trashSelectAll').onchange=e=>{
-  trashSelected=new Set(e.target.checked?trashLinks.map(l=>l.id):[]);loadTrash();
-};
+// "Select all" — the table-header checkbox and the labelled "Select all
+// links" row above each list are mirrors of each other: both tick/untick
+// the rows on the current page, and updateSelBar() below keeps both in
+// sync (checked / unchecked / indeterminate on partial selection).
+function setAllSelected(checked){
+  selected=new Set(checked?currentLinks.map(l=>l.id):[]);loadLinks();
+}
+function setAllTrashSelected(checked){
+  trashSelected=new Set(checked?trashLinks.map(l=>l.id):[]);loadTrash();
+}
+$('#selectAll').onchange=e=>setAllSelected(e.target.checked);
+$('#selectAllTop').onchange=e=>setAllSelected(e.target.checked);
+$('#trashSelectAll').onchange=e=>setAllTrashSelected(e.target.checked);
+$('#trashSelectAllTop').onchange=e=>setAllTrashSelected(e.target.checked);
+function syncSelectAllBox(box, links, set){
+  if(!box)return;
+  const shown=links.filter(l=>set.has(l.id)).length;
+  box.checked=links.length>0&&shown===links.length;
+  box.indeterminate=shown>0&&shown<links.length;
+}
+function syncSelectAll(){
+  syncSelectAllBox($('#selectAll'),currentLinks,selected);
+  syncSelectAllBox($('#selectAllTop'),currentLinks,selected);
+  syncSelectAllBox($('#trashSelectAll'),trashLinks,trashSelected);
+  syncSelectAllBox($('#trashSelectAllTop'),trashLinks,trashSelected);
+}
+// Both bulk bars are ALWAYS visible, in the same place and at the same
+// height, so selecting a link never shifts the list below them. With
+// nothing selected they show "0 item selected" and every action button
+// is disabled (greyed, not clickable); selecting links only changes the
+// count text and enables the buttons.
 function updateSelBar(){
-  const bar=$('#selBar');bar.classList.toggle('hidden',selected.size===0);
+  const bar=$('#selBar');
+  bar.classList.remove('hidden');
   $('#selCount').textContent=`${selected.size} item selected`;
-  const tb=$('#trashSelBar');tb.classList.toggle('hidden',trashSelected.size===0);
+  bar.querySelectorAll('button').forEach(b=>{b.disabled=selected.size===0;});
+  const tb=$('#trashSelBar');
+  tb.classList.remove('hidden');
   $('#trashSelCount').textContent=`${trashSelected.size} trashed item selected`;
+  tb.querySelectorAll('button').forEach(b=>{b.disabled=trashSelected.size===0;});
+  syncSelectAll();
 }
 $('#searchBtn').onclick=()=>{page=1;loadLinks();};
 $('#searchInput').onkeydown=e=>{if(e.key==='Enter'){page=1;loadLinks();}};
