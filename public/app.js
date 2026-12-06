@@ -283,31 +283,62 @@ $('#zipSvgBtn').onclick=async()=>{try{await zipSel('svg');}catch(err){alert(err.
 $('#zipPngBtn').onclick=()=>openQrDesign();
 
 // ---- QR design popup (bulk bar "QR ZIP PNG") ----
-// Last chosen design is remembered in localStorage, so the popup opens
-// with the same choices next time. Defaults: 1024px, black on white,
-// border on (margin 4), error correction M.
+// Last chosen design is remembered in localStorage (including custom
+// sizes/borders), so the popup opens with the same choices next time.
+// Defaults: 1024px, black on white, border on (4 px), error correction M.
+// Custom QR size: 64-2048 px (e.g. 160 -> exactly 160x160). Custom
+// border: 0-50 px of quiet-zone frame around each QR. An invalid custom
+// value shows a Bengali error and blocks the download — it is never
+// silently clamped or sent to the server.
 const QR_DESIGN_KEY='qrDesign';
 const QR_DESIGN_DEFAULT={size:1024,dark:'#000000',light:'#ffffff',border:true,margin:4,ecc:'M'};
+const QR_SIZE_PRESETS=[512,1024,2048];
+const QR_MARGIN_PRESETS=[0,2,4];
 function loadQrDesign(){
   try{return {...QR_DESIGN_DEFAULT,...(JSON.parse(localStorage.getItem(QR_DESIGN_KEY))||{})};}
   catch{return {...QR_DESIGN_DEFAULT};}
 }
 function saveQrDesign(d){try{localStorage.setItem(QR_DESIGN_KEY,JSON.stringify(d));}catch{}}
+// Reads the form into a design object, or {error} (Bengali) when a custom
+// size/border is out of range. `margin` sent to the server is the border
+// in px (0 when the border toggle is off, whatever the inputs say).
 function readQrDesign(){
+  let size, margin;
+  if($('#qrDesignSize').value==='custom'){
+    size=Number($('#qrDesignSizeCustom').value);
+    if(!Number.isInteger(size)||size<64||size>2048)return {error:'QR সাইজ ৬৪ থেকে ২০৪৮ পিক্সেলের মধ্যে হতে হবে। যেমন 160 লিখলে QR হবে 160x160।'};
+  }else size=Number($('#qrDesignSize').value);
   const border=$('#qrDesignBorder').checked;
-  return {size:Number($('#qrDesignSize').value),dark:$('#qrDesignDark').value,light:$('#qrDesignLight').value,border,margin:border?Number($('#qrDesignMargin').value):0,ecc:$('#qrDesignEcc').value};
+  if(!border)margin=0;
+  else if($('#qrDesignMargin').value==='custom'){
+    margin=Number($('#qrDesignMarginCustom').value);
+    if(!Number.isInteger(margin)||margin<0||margin>50)return {error:'বর্ডার ০ থেকে ৫০ পিক্সেলের মধ্যে হতে হবে।'};
+    if(2*margin>=size)return {error:'বর্ডার সাইজ QR সাইজের অর্ধেকের চেয়ে ছোট হতে হবে।'};
+  }else margin=Number($('#qrDesignMargin').value);
+  return {size,dark:$('#qrDesignDark').value,light:$('#qrDesignLight').value,border,margin,ecc:$('#qrDesignEcc').value};
+}
+// Shows the custom number inputs only when "Custom…" is picked in a select.
+function syncQrDesignCustomWraps(){
+  $('#qrDesignSizeCustomWrap').classList.toggle('hidden',$('#qrDesignSize').value!=='custom');
+  $('#qrDesignMarginCustomWrap').classList.toggle('hidden',$('#qrDesignMargin').value!=='custom');
+  const off=!$('#qrDesignBorder').checked;
+  $('#qrDesignMargin').disabled=off;$('#qrDesignMarginCustom').disabled=off;
 }
 function applyQrDesignToForm(d){
-  $('#qrDesignSize').value=String(d.size);
+  if(QR_SIZE_PRESETS.includes(Number(d.size))){$('#qrDesignSize').value=String(d.size);$('#qrDesignSizeCustom').value='';}
+  else{$('#qrDesignSize').value='custom';$('#qrDesignSizeCustom').value=Number(d.size)||'';}
   $('#qrDesignDark').value=d.dark;$('#qrDesignLight').value=d.light;
   $('#qrDesignBorder').checked=!!d.border;
-  $('#qrDesignMargin').value=String(d.margin);
-  $('#qrDesignMargin').disabled=!d.border;
+  if(QR_MARGIN_PRESETS.includes(Number(d.margin))){$('#qrDesignMargin').value=String(d.margin);$('#qrDesignMarginCustom').value='';}
+  else{$('#qrDesignMargin').value='custom';$('#qrDesignMarginCustom').value=Number(d.margin)||'';}
   $('#qrDesignEcc').value=d.ecc;
+  syncQrDesignCustomWraps();
 }
 function updateQrDesignPreview(){
   const id=[...selected][0];if(!id)return;
   const d=readQrDesign();
+  if(d.error){showMsg($('#qrDesignMsg'),d.error,'error');return;}
+  hideMsg($('#qrDesignMsg'));
   const q=new URLSearchParams({size:String(d.size),dark:d.dark,light:d.light,margin:String(d.margin),ecc:d.ecc});
   $('#qrDesignPreview').src='/api/links/'+id+'/qr.png?'+q;
 }
@@ -319,15 +350,21 @@ function openQrDesign(){
   updateQrDesignPreview();
   openModal('qrDesignModal');
 }
-['qrDesignSize','qrDesignDark','qrDesignLight','qrDesignBorder','qrDesignMargin','qrDesignEcc'].forEach(id=>{
-  $('#'+id).addEventListener('input',()=>{
-    if(id==='qrDesignBorder')$('#qrDesignMargin').disabled=!$('#qrDesignBorder').checked;
-    saveQrDesign(readQrDesign());updateQrDesignPreview();
-  });
-  $('#'+id).addEventListener('change',()=>{saveQrDesign(readQrDesign());updateQrDesignPreview();});
+function onQrDesignChange(){
+  syncQrDesignCustomWraps();
+  const d=readQrDesign();
+  if(d.error){showMsg($('#qrDesignMsg'),d.error,'error');return;}
+  hideMsg($('#qrDesignMsg'));
+  saveQrDesign(d);updateQrDesignPreview();
+}
+['qrDesignSize','qrDesignSizeCustom','qrDesignDark','qrDesignLight','qrDesignBorder','qrDesignMargin','qrDesignMarginCustom','qrDesignEcc'].forEach(id=>{
+  $('#'+id).addEventListener('input',onQrDesignChange);
+  $('#'+id).addEventListener('change',onQrDesignChange);
 });
 $('#qrDesignDownload').onclick=async()=>{
-  const d=readQrDesign();saveQrDesign(d);
+  const d=readQrDesign();
+  if(d.error)return showMsg($('#qrDesignMsg'),d.error,'error');
+  saveQrDesign(d);
   try{
     await zipSel('png',{size:d.size,dark:d.dark,light:d.light,margin:d.margin,ecc:d.ecc});
     closeModal('qrDesignModal');toast('QR ZIP ডাউনলোড হচ্ছে।');
