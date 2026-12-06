@@ -7,14 +7,17 @@
 //            createdAt, decidedAt, decidedBy }
 const crypto = require('crypto');
 const store = require('./store');
-const { PLAN_KEYS, planOf } = require('./plans');
+const { PLAN_KEYS, planOf, normalizePlanKey, vipGuardError } = require('./plans');
 const { logActivity } = require('./activity');
 
 function createRequest(user, toPlan) {
-  const to = String(toPlan || '').toLowerCase();
-  if (!PLAN_KEYS.includes(to)) throw Object.assign(new Error('সঠিক প্ল্যান দিন: free, standard বা vip।'), { status: 400 });
+  const to = normalizePlanKey(toPlan); // 'premium' → 'standard'
+  if (!to || !PLAN_KEYS.includes(to)) throw Object.assign(new Error('সঠিক মেম্বারশিপ দিন: Free, Premium বা VIP।'), { status: 400 });
   const from = planOf(user).key;
   if (to === from) throw Object.assign(new Error('এই প্ল্যানেই তো আপনি আছেন।'), { status: 400 });
+  // VIP is an add-on: it needs Premium (Digital Standard) first.
+  const guard = vipGuardError(user, to);
+  if (guard) throw Object.assign(new Error(guard), { status: 400 });
   const requests = store.getPlanRequests();
   if (requests.some(r => r.userId === user.id && r.status === 'pending')) {
     throw Object.assign(new Error('আপনার একটা প্ল্যান বদলের অনুরোধ already pending আছে। অ্যাডমিন সিদ্ধান্ত নিলে জানানো হবে।'), { status: 400 });
@@ -38,6 +41,14 @@ function decideRequest(admin, id, approve) {
   const req = requests.find(r => r.id === id);
   if (!req) throw Object.assign(new Error('অনুরোধ পাওয়া যায়নি।'), { status: 404 });
   if (req.status !== 'pending') throw Object.assign(new Error('এই অনুরোধের সিদ্ধান্ত already নেওয়া হয়েছে।'), { status: 400 });
+  // Re-check the VIP guard at decision time: the user may have changed
+  // plan since requesting, so approving a VIP request from Free is refused.
+  if (approve) {
+    const users0 = store.getUsers();
+    const target0 = users0.find(u => u.id === req.userId);
+    const guard = target0 ? vipGuardError(target0, req.toPlan) : null;
+    if (guard) throw Object.assign(new Error(guard), { status: 400 });
+  }
   req.status = approve ? 'approved' : 'rejected';
   req.decidedAt = new Date().toISOString();
   req.decidedBy = admin.email;
