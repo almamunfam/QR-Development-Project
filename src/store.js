@@ -13,6 +13,7 @@ const FILES = {
   stats: path.join(DATA_DIR, 'stats.json'),
   activity: path.join(DATA_DIR, 'activity.json'),
   planRequests: path.join(DATA_DIR, 'plan_requests.json'),
+  settings: path.join(DATA_DIR, 'settings.json'),
 };
 function load(file, fallback) {
   try {
@@ -34,6 +35,10 @@ const store = {
   saveActivity: (d) => save(FILES.activity, d),
   getPlanRequests: () => load(FILES.planRequests, []),
   savePlanRequests: (d) => save(FILES.planRequests, d),
+  // Site-wide theme settings (src/settings.js). Returns null when the
+  // file does not exist yet — settings.js then uses its defaults.
+  getSettings: () => (fs.existsSync(FILES.settings) ? load(FILES.settings, null) : null),
+  saveSettings: (d) => save(FILES.settings, d),
   // per-user helpers (isolation enforced here, callers must pass userId)
   userLinks: (userId, trash) => store.getLinks().filter(l => l.userId === userId && (trash ? l.trash : !l.trash)),
   userFolders: (userId, trash) => store.getFolders().filter(f => f.userId === userId && (trash ? f.trash : !f.trash)),
