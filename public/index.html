@@ -249,6 +249,46 @@
   <div class="row"><button class="btn btn-ghost" type="button" data-close="moveModal">Cancel</button><button class="btn btn-primary" id="confirmMove">Move link(s)</button></div>
 </div></div>
 
+<!-- QR design (opens from the bulk bar "QR ZIP PNG" button) -->
+<div id="qrDesignModal" class="modal hidden"><div class="modal-card">
+  <button class="btn btn-ghost" data-close="qrDesignModal">✕ Close</button>
+  <h3>QR ডিজাইন করুন</h3>
+  <p class="muted small" id="qrDesignCount"></p>
+  <img id="qrDesignPreview" alt="QR প্রিভিউ">
+  <div id="qrDesignMsg" class="msg hidden"></div>
+  <label>QR সাইজ
+    <select id="qrDesignSize">
+      <option value="512">512 px</option>
+      <option value="1024">1024 px</option>
+      <option value="2048">2048 px</option>
+    </select>
+  </label>
+  <div class="grid2">
+    <label>QR রং <input type="color" id="qrDesignDark" value="#000000"></label>
+    <label>ব্যাকগ্রাউন্ড রং <input type="color" id="qrDesignLight" value="#ffffff"></label>
+  </div>
+  <label><input type="checkbox" id="qrDesignBorder" checked style="width:auto"> বর্ডার (quiet zone) থাকবে</label>
+  <label>বর্ডারের সাইজ
+    <select id="qrDesignMargin">
+      <option value="0">0 — কোনো বর্ডার নেই</option>
+      <option value="2">2</option>
+      <option value="4">4</option>
+    </select>
+  </label>
+  <label>Error correction
+    <select id="qrDesignEcc">
+      <option value="L">L — কম</option>
+      <option value="M">M — মাঝারি</option>
+      <option value="Q">Q — বেশি</option>
+      <option value="H">H — সবচেয়ে বেশি</option>
+    </select>
+  </label>
+  <div class="row">
+    <button class="btn btn-ghost" type="button" data-close="qrDesignModal">Cancel</button>
+    <button class="btn btn-primary" type="button" id="qrDesignDownload">Download ZIP</button>
+  </div>
+</div></div>
+
 <!-- Membership -->
 <div id="planModal" class="modal hidden"><div class="modal-card" style="max-width:640px;text-align:left">
   <button class="btn btn-ghost" data-close="planModal">✕ Close</button>
