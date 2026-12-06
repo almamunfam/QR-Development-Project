@@ -22,7 +22,7 @@ router.get('/', auth.requireAuth, (req, res) => {
   const trashed = store.userFolders(req.session.userId, true);
   res.json({ folders, trashed, counts, rootCount: counts[''] || 0 });
 });
-router.post('/', auth.requireAuth, (req, res) => {
+router.post('/', auth.requireAuth, auth.requireEditor, (req, res) => {
   const user = auth.currentUser(req);
   if (!can(user, 'folders')) return res.status(403).json({ error: cannotMsg('folders') });
   const name = String((req.body || {}).name || '').trim();
@@ -34,7 +34,7 @@ router.post('/', auth.requireAuth, (req, res) => {
   logActivity(user, 'folder_create', `ফোল্ডার বানানো হয়েছে: ${name}`);
   res.status(201).json({ folder });
 });
-router.put('/:id', auth.requireAuth, (req, res) => {
+router.put('/:id', auth.requireAuth, auth.requireEditor, (req, res) => {
   const name = String((req.body || {}).name || '').trim();
   if (!name) return res.status(400).json({ error: 'ফোল্ডারের নাম দিন।' });
   const folders = store.getFolders();
@@ -50,7 +50,7 @@ router.put('/:id', auth.requireAuth, (req, res) => {
   logActivity(auth.currentUser(req), 'folder_rename', `ফোল্ডারের নাম বদলানো হয়েছে: ${name}`);
   res.json({ folder: f });
 });
-router.delete('/:id', auth.requireAuth, (req, res) => {
+router.delete('/:id', auth.requireAuth, auth.requireEditor, (req, res) => {
   const folders = store.getFolders();
   const foundF = folders.find(x => x.id === req.params.id);
   if (foundF && forbidAdminTouchingOthers(req, res, foundF.userId)) return;
@@ -63,7 +63,7 @@ router.delete('/:id', auth.requireAuth, (req, res) => {
   store.saveLinks(links);
   res.json({ ok: true, message: 'This folder and its current links will stay in Trash for 30 days. Their QR redirects will pause.' });
 });
-router.post('/:id/restore', auth.requireAuth, (req, res) => {
+router.post('/:id/restore', auth.requireAuth, auth.requireEditor, (req, res) => {
   const folders = store.getFolders();
   const foundF = folders.find(x => x.id === req.params.id);
   if (foundF && forbidAdminTouchingOthers(req, res, foundF.userId)) return;
@@ -76,7 +76,7 @@ router.post('/:id/restore', auth.requireAuth, (req, res) => {
   store.saveLinks(links);
   res.json({ ok: true });
 });
-router.delete('/:id/permanent', auth.requireAuth, (req, res) => {
+router.delete('/:id/permanent', auth.requireAuth, auth.requireEditor, (req, res) => {
   let folders = store.getFolders();
   const foundF = folders.find(x => x.id === req.params.id);
   if (foundF && forbidAdminTouchingOthers(req, res, foundF.userId)) return;
