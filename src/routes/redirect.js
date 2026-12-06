@@ -5,6 +5,7 @@ const express = require('express');
 const router = express.Router();
 const store = require('../store');
 const { planOf } = require('../plans');
+const { logActivity } = require('../activity');
 
 function notFound(res, alias) {
   return res.status(404).send(`<!DOCTYPE html><html lang="bn"><head><meta charset="utf-8"><title>লিংক পাওয়া যায়নি</title><style>body{font-family:system-ui,sans-serif;text-align:center;padding:60px 20px}h1{font-size:22px}</style></head><body><h1>😕 এই লিংকটি পাওয়া যায়নি</h1><p>Alias <b>${alias}</b> দিয়ে কোনো লিংক নেই, অথবা এটি মুছে ফেলা হয়েছে।</p><a href="/">হোমে ফিরে যান</a></body></html>`);
@@ -34,6 +35,8 @@ router.get('/:alias', (req, res) => {
   link.scans = (link.scans || 0) + 1;
   link.updatedAt = new Date().toISOString();
   store.saveLinks(links);
+  // Scan count only — no IP or visitor data is logged.
+  logActivity(user, 'scan', `QR স্ক্যান: ${link.label} (${link.alias})`);
   res.redirect(302, link.destination);
 });
 module.exports = router;
