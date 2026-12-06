@@ -1,7 +1,9 @@
 // src/routes/bulk.js — Bulk create (paste) + CSV import (file upload).
 // Both use the SAME engine src/links.js:createBulk, so rules never diverge:
 // max 100 rows, SAME destination with DIFFERENT titles is allowed (one link
-// + QR per title), only an exact duplicate custom alias is skipped,
+// + QR per title), alias is ALWAYS exactly the title's clean slug (or the
+// custom alias as-is) with NO -2/-3 suffix, and a row whose exact alias
+// already exists is skipped (counted with line number + reason),
 // English label -> clean slug, other labels -> random code, custom alias
 // used as-is when valid, Available / Waiting for review per URL safety.
 const express = require('express');
@@ -26,6 +28,7 @@ function bulkResponse(result) {
     ok: true,
     created: result.created.length,
     skippedDuplicates: result.skippedDuplicates,
+    skipped: result.skipped || [],
     invalid: result.invalid,
     invalidCount: result.invalid.length,
     totalRows: result.totalRows,
@@ -51,12 +54,27 @@ router.post('/', auth.requireAuth, (req, res) => {
   }
   res.json(bulkResponse(result));
 });
+// Decode an uploaded CSV buffer. Excel often saves CSVs as UTF-16LE
+// (with FF FE BOM) — especially with Bengali titles — and decoding such a
+// file as UTF-8 leaves a NUL after every character, so every URL fails
+// validation and no rows are created. Sniff the BOM first: FF FE = UTF-16LE,
+// FE FF = UTF-16BE, EF BB BF = UTF-8 with BOM, otherwise plain UTF-8.
+function decodeCsvBuffer(buf) {
+  if (buf[0] === 0xFF && buf[1] === 0xFE) return buf.slice(2).toString('utf16le');
+  if (buf[0] === 0xFE && buf[1] === 0xFF) {
+    const s = buf.slice(2); const swapped = Buffer.alloc(s.length);
+    for (let i = 0; i + 1 < s.length; i += 2) { swapped[i] = s[i + 1]; swapped[i + 1] = s[i]; }
+    return swapped.toString('utf16le');
+  }
+  if (buf[0] === 0xEF && buf[1] === 0xBB && buf[2] === 0xBF) return buf.slice(3).toString('utf8');
+  return buf.toString('utf8');
+}
 // CSV Upload: multipart file field "file" (+ folder field). Header row optional.
 // Also accepts {text} JSON for clients that read the file themselves.
 router.post('/upload', auth.requireAuth, upload.single('file'), (req, res) => {
   const user = auth.currentUser(req);
   let text = '';
-  if (req.file) text = req.file.buffer.toString('utf8');
+  if (req.file) text = decodeCsvBuffer(req.file.buffer);
   else if (req.body && req.body.text) text = String(req.body.text);
   else if (req.body && req.body.csvText) text = String(req.body.csvText);
   text = text.replace(/^\uFEFF/, ''); // Excel BOM
