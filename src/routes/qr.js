@@ -5,7 +5,8 @@ const router = express.Router();
 const archiver = require('archiver');
 const store = require('../store');
 const auth = require('../auth');
-const { planOf } = require('../plans');
+const { planOf, can, cannotMsg } = require('../plans');
+const { logActivity } = require('../activity');
 const { shortUrl } = require('../links');
 const qr = require('../qr');
 
@@ -79,6 +80,7 @@ function downloadDisposition(name) {
   return `attachment; filename="${fallback}"; filename*=UTF-8''${encodeURIComponent(name)}`;
 }
 router.get('/links/:id/qr.png', auth.requireAuth, async (req, res) => {
+  const user = auth.currentUser(req);
   const link = myLink(req, req.params.id);
   if (!link) return res.status(404).json({ error: 'লিংক পাওয়া যায়নি।' });
   // Optional design query params (used by the QR design popup live preview).
@@ -86,6 +88,7 @@ router.get('/links/:id/qr.png', auth.requireAuth, async (req, res) => {
   if (parsed.error) return res.status(400).json({ error: parsed.error });
   try {
     const buf = await qr.pngBuffer(shortUrl(req, link.alias), parsed.design);
+    logActivity(user, 'qr_download', `QR PNG ডাউনলোড: ${link.label}`);
     res.setHeader('Content-Type', 'image/png');
     res.setHeader('Content-Disposition', downloadDisposition(titleFileName(link.label, 'png')));
     res.send(buf);
@@ -93,10 +96,11 @@ router.get('/links/:id/qr.png', auth.requireAuth, async (req, res) => {
 });
 router.get('/links/:id/qr.svg', auth.requireAuth, async (req, res) => {
   const user = auth.currentUser(req);
-  if (planOf(user).qr === 'PNG only') return res.status(403).json({ error: 'তোমার Free প্ল্যানে শুধু PNG ডাউনলোড করা যায়। SVG পেতে Digital Standard নিন।' });
+  if (!can(user, 'svg')) return res.status(403).json({ error: cannotMsg('svg') });
   const link = myLink(req, req.params.id);
   if (!link) return res.status(404).json({ error: 'লিংক পাওয়া যায়নি।' });
   try {
+    logActivity(user, 'qr_download', `QR SVG ডাউনলোড: ${link.label}`);
     const svg = await qr.svgString(shortUrl(req, link.alias));
     res.setHeader('Content-Type', 'image/svg+xml');
     res.setHeader('Content-Disposition', downloadDisposition(titleFileName(link.label, 'svg')));
@@ -107,7 +111,7 @@ router.get('/links/:id/qr.svg', auth.requireAuth, async (req, res) => {
 router.post('/qr-zip', auth.requireAuth, async (req, res) => {
   const user = auth.currentUser(req);
   const format = String((req.body || {}).format || 'png').toLowerCase();
-  if (format === 'svg' && planOf(user).qr === 'PNG only') return res.status(403).json({ error: 'তোমার Free প্ল্যানে শুধু PNG ডাউনলোড করা যায়। SVG পেতে Digital Standard নিন।' });
+  if (format === 'svg' && !can(user, 'svg')) return res.status(403).json({ error: cannotMsg('svg') });
   const ids = (req.body || {}).ids || [];
   const links = store.getLinks().filter(l => ids.includes(l.id) && l.userId === req.session.userId && !l.trash);
   if (!links.length) return res.status(400).json({ error: 'কোনো লিংক সিলেক্ট করা হয়নি।' });
@@ -116,6 +120,7 @@ router.post('/qr-zip', auth.requireAuth, async (req, res) => {
   const parsed = parseDesign(req.body || {});
   if (parsed.error) return res.status(400).json({ error: parsed.error });
   const design = parsed.design;
+  logActivity(user, 'qr_zip_download', `QR ZIP ${format.toUpperCase()} ডাউনলোড: ${links.length}টি লিংক`);
   res.setHeader('Content-Type', 'application/zip');
   res.setHeader('Content-Disposition', `attachment; filename="qr-${format}.zip"`);
   const archive = archiver('zip', { zlib: { level: 9 } });
@@ -132,10 +137,11 @@ router.post('/qr-zip', auth.requireAuth, async (req, res) => {
 router.get('/folders/:name/zip', auth.requireAuth, async (req, res) => {
   const user = auth.currentUser(req);
   const format = String(req.query.format || 'png').toLowerCase();
-  if (format === 'svg' && planOf(user).qr === 'PNG only') return res.status(403).json({ error: 'তোমার Free প্ল্যানে শুধু PNG ডাউনলোড করা যায়। SVG পেতে Digital Standard নিন।' });
+  if (format === 'svg' && !can(user, 'svg')) return res.status(403).json({ error: cannotMsg('svg') });
   const folder = decodeURIComponent(req.params.name);
   const links = store.getLinks().filter(l => l.userId === req.session.userId && !l.trash && (l.folder || '') === folder);
   if (!links.length) return res.status(404).json({ error: 'এই ফোল্ডারে কোনো লিংক নেই।' });
+  logActivity(user, 'qr_zip_download', `ফোল্ডার QR ZIP ${format.toUpperCase()} ডাউনলোড: ${folder} (${links.length}টি লিংক)`);
   res.setHeader('Content-Type', 'application/zip');
   res.setHeader('Content-Disposition', `attachment; filename="folder-qr-${format}.zip"`);
   const archive = archiver('zip', { zlib: { level: 9 } });
