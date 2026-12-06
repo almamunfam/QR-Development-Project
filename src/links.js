@@ -19,22 +19,18 @@ function randomCode(links) {
   }
   return 'qr-' + Date.now().toString(36);
 }
-// English label -> clean slug; other labels -> random code.
-// A custom alias (5-48 [a-z0-9_-]) is used as-is when the plan allows it.
+// English label -> clean slug EXACTLY as the title (no -2/-3 suffix, ever);
+// other labels -> random code. A custom alias (5-48 [a-z0-9_-]) is used
+// as-is when the plan allows it. If the exact alias is already taken the
+// caller must skip/reject the row — this function never invents a new one.
+// A slug shorter than 5 chars cannot be a valid alias, so it falls back to
+// a random code (same as a non-English label); it never gets a suffix.
 function aliasForLabel(label, links, customAlias, allowCustom) {
   const a = String(customAlias || '').trim().toLowerCase();
   if (a && allowCustom) return a; // validated by caller
   if (a && !allowCustom) { /* Free: Random only — ignore custom alias */ }
   const slug = slugifyLabel(label);
-  if (slug) {
-    let base = slug.slice(0, 48);
-    if (base.length < 5) base = base + '-' + crypto.randomBytes(2).toString('hex');
-    if (!links.some(l => l.alias === base)) return base;
-    for (let i = 2; i < 100; i++) {
-      const cand = `${base.slice(0, 44)}-${i}`;
-      if (!links.some(l => l.alias === cand)) return cand;
-    }
-  }
+  if (slug && slug.length >= 5) return slug.slice(0, 48);
   return randomCode(links);
 }
 function isValidAlias(a) { return ALIAS_RE.test(String(a || '')); }
@@ -111,15 +107,17 @@ function isHeaderRow(line) {
   return /^(title|label)([,\t|]|$)/.test(l);
 }
 // Shared bulk engine used by paste AND CSV import (same rules, same summary).
-// DUPLICATE RULE (changed 2026-12-06 at Al's request): the SAME destination URL
-// with DIFFERENT titles is ALLOWED — every title gets its own link + QR.
-// Only an exact duplicate CUSTOM ALIAS is skipped (counted in
-// skippedDuplicates). A generated slug that collides gets -2, -3, ... instead
-// of being skipped, so a batch of titles sharing one destination always
-// creates one link per title. Al's flow: create many titles on one placeholder
+// DUPLICATE RULE (changed 2026-12-06, fixed again 2026-12-06 at Al's request):
+// the SAME destination URL with DIFFERENT titles is ALLOWED — every title
+// gets its own link + QR. But the alias is ALWAYS exactly the title's clean
+// slug (or the custom alias as-is) — NO -2/-3 suffix is ever added. If that
+// exact alias is already taken, the row is SKIPPED and counted in
+// skippedDuplicates with its line number and reason "alias already exists"
+// (also listed in `skipped`). To recreate a title, delete the old link first
+// or use a different title. Al's flow: create many titles on one placeholder
 // destination first, then edit each link's destination individually later.
-// Returns {created, skippedDuplicates, invalid:[{lineNo,error,line}],
-//          links:[...], totalRows, truncated, note}
+// Returns {created, skippedDuplicates, skipped:[{lineNo,alias,error}],
+//          invalid:[{lineNo,error,line}], links:[...], totalRows, truncated, note}
 function createBulk(user, rows, folder, req) {
   const plan = planOf(user);
   if (!plan.bulk) return { error: 'তোমার Free প্ল্যানে Bulk create নেই। Digital Standard নিলে Bulk পাবে।', status: 403 };
@@ -128,7 +126,7 @@ function createBulk(user, rows, folder, req) {
   const storedCount = mine.length; // active + Trash count toward the limit
   if (storedCount >= plan.storedLinks) return { error: `তোমার প্ল্যানে আর লিংক বানানো যাবে না (${storedCount} / ${planLabel(plan.storedLinks)})।`, status: 403 };
   const room = plan.storedLinks === Infinity ? BULK_MAX_ROWS : Math.min(BULK_MAX_ROWS, plan.storedLinks - storedCount);
-  const created = []; let skippedDuplicates = 0; const invalid = [];
+  const created = []; let skippedDuplicates = 0; const invalid = []; const skipped = [];
   const seenAlias = new Set(links.map(l => l.alias)); // alias is globally unique
   let totalRows = 0; let truncated = false; let note = '';
   let headerSeen = false;
@@ -150,12 +148,14 @@ function createBulk(user, rows, folder, req) {
     if (parsed.error) { invalid.push({ lineNo, line: String(raw).slice(0, 120), error: parsed.error }); continue; }
     let alias = parsed.alias;
     if (alias) {
-      // Only an exact duplicate custom alias is skipped.
-      if (seenAlias.has(alias)) { skippedDuplicates++; continue; }
+      // Exact duplicate custom alias is skipped (no numbered copy).
+      if (seenAlias.has(alias)) { skippedDuplicates++; skipped.push({ lineNo, alias, error: 'alias already exists — এই নামের লিংক আগে থেকেই আছে' }); continue; }
     } else {
-      // Generated alias: English label -> clean slug, other labels -> random
-      // code. A colliding slug becomes slug-2, slug-3, ... — never skipped.
+      // Generated alias: exactly the title's clean slug (or a random code
+      // for a non-English / too-short label). If that exact alias is already
+      // taken, skip the row — never create a -2/-3 numbered copy.
       alias = aliasForLabel(parsed.label, links, '', plan.customAlias);
+      if (seenAlias.has(alias)) { skippedDuplicates++; skipped.push({ lineNo, alias, error: 'alias already exists — এই নামের লিংক আগে থেকেই আছে' }); continue; }
     }
     const link = {
       id: crypto.randomUUID(), userId: user.id,
@@ -169,7 +169,7 @@ function createBulk(user, rows, folder, req) {
   }
   if (truncated && !note) note = `একবারে সর্বোচ্চ ${BULK_MAX_ROWS}টি সারি নেওয়া হয় — প্রথম ${BULK_MAX_ROWS}টি সারি প্রসেস করা হয়েছে, বাকিগুলো বাদ গেছে।`;
   store.saveLinks(links);
-  return { created, skippedDuplicates, invalid, links: created, totalRows, truncated, note };
+  return { created, skippedDuplicates, skipped, invalid, links: created, totalRows, truncated, note };
 }
 function planLabel(n) { return n === Infinity ? 'Unlimited' : String(n); }
 module.exports = { slugifyLabel, randomCode, aliasForLabel, isValidAlias, shortUrl, withShort, csvEscape, parseBulkRow, splitCsvLine, isHeaderRow, createBulk };
