@@ -12,13 +12,37 @@ const qr = require('../qr');
 function myLink(req, id) {
   return store.getLinks().find(l => l.id === id && l.userId === req.session.userId) || null;
 }
+// QR file names use the link's TITLE exactly as typed — case-sensitive,
+// spaces kept, NO hyphenation, NO lowercasing (e.g. "Home Science t-1.png").
+// Only characters illegal in Windows file names are replaced (\ / : * ? " < > |
+// and control chars -> '-'), and a trailing dot/space is trimmed (Windows
+// quirk). The slug/alias is never used for a file name.
+// If two links in one ZIP share the same title, only then a minimal
+// disambiguator (" (2)", " (3)" ...) is appended — and only there.
+function titleFileName(label, ext, used) {
+  let base = String(label || '').trim().replace(/[\\/:*?"<>|\u0000-\u001F]/g, '-').replace(/[. ]+$/, '');
+  if (!base) base = 'qr';
+  let name = `${base}.${ext}`;
+  if (used) {
+    let n = 2;
+    while (used.has(name)) { name = `${base} (${n}).${ext}`; n++; }
+    used.add(name);
+  }
+  return name;
+}
+// Content-Disposition that keeps the exact title (incl. Bengali / spaces):
+// plain filename as an ASCII-safe fallback + RFC 5987 filename* (UTF-8).
+function downloadDisposition(name) {
+  const fallback = name.replace(/[^\x20-\x7E]/g, '_').replace(/["\\]/g, '_');
+  return `attachment; filename="${fallback}"; filename*=UTF-8''${encodeURIComponent(name)}`;
+}
 router.get('/links/:id/qr.png', auth.requireAuth, async (req, res) => {
   const link = myLink(req, req.params.id);
   if (!link) return res.status(404).json({ error: 'লিংক পাওয়া যায়নি।' });
   try {
     const buf = await qr.pngBuffer(shortUrl(req, link.alias));
     res.setHeader('Content-Type', 'image/png');
-    res.setHeader('Content-Disposition', `attachment; filename="qr-${link.alias}.png"`);
+    res.setHeader('Content-Disposition', downloadDisposition(titleFileName(link.label, 'png')));
     res.send(buf);
   } catch { res.status(500).json({ error: 'QR বানানো যায়নি।' }); }
 });
@@ -30,7 +54,7 @@ router.get('/links/:id/qr.svg', auth.requireAuth, async (req, res) => {
   try {
     const svg = await qr.svgString(shortUrl(req, link.alias));
     res.setHeader('Content-Type', 'image/svg+xml');
-    res.setHeader('Content-Disposition', `attachment; filename="qr-${link.alias}.svg"`);
+    res.setHeader('Content-Disposition', downloadDisposition(titleFileName(link.label, 'svg')));
     res.send(svg);
   } catch { res.status(500).json({ error: 'QR বানানো যায়নি।' }); }
 });
@@ -46,10 +70,11 @@ router.post('/qr-zip', auth.requireAuth, async (req, res) => {
   res.setHeader('Content-Disposition', `attachment; filename="qr-${format}.zip"`);
   const archive = archiver('zip', { zlib: { level: 9 } });
   archive.pipe(res);
+  const used = new Set();
   for (const l of links) {
     const url = shortUrl(req, l.alias);
-    if (format === 'svg') archive.append(await qr.svgString(url), { name: `qr-${l.alias}.svg` });
-    else archive.append(await qr.pngBuffer(url), { name: `qr-${l.alias}.png` });
+    if (format === 'svg') archive.append(await qr.svgString(url), { name: titleFileName(l.label, 'svg', used) });
+    else archive.append(await qr.pngBuffer(url), { name: titleFileName(l.label, 'png', used) });
   }
   await archive.finalize();
 });
@@ -65,10 +90,11 @@ router.get('/folders/:name/zip', auth.requireAuth, async (req, res) => {
   res.setHeader('Content-Disposition', `attachment; filename="folder-qr-${format}.zip"`);
   const archive = archiver('zip', { zlib: { level: 9 } });
   archive.pipe(res);
+  const used = new Set();
   for (const l of links) {
     const url = shortUrl(req, l.alias);
-    if (format === 'svg') archive.append(await qr.svgString(url), { name: `qr-${l.alias}.svg` });
-    else archive.append(await qr.pngBuffer(url), { name: `qr-${l.alias}.png` });
+    if (format === 'svg') archive.append(await qr.svgString(url), { name: titleFileName(l.label, 'svg', used) });
+    else archive.append(await qr.pngBuffer(url), { name: titleFileName(l.label, 'png', used) });
   }
   await archive.finalize();
 });
