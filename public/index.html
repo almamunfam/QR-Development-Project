@@ -127,8 +127,8 @@
           <button id="newFolderBtn" class="btn btn-primary">+ New folder</button>
         </div>
       </div>
-      <div id="selBar" class="selbar hidden">
-        <span id="selCount"></span>
+      <div id="selBar" class="selbar">
+        <span id="selCount">0 item selected</span>
         <button class="btn" id="moveSelBtn">Move to folder</button>
         <button class="btn btn-danger" id="deleteSelBtn">Delete</button>
         <button class="btn" id="clearSelBtn">Clear</button>
@@ -138,6 +138,7 @@
         <button class="btn" id="dlSelPngBtn">Download selected QR PNG</button>
       </div>
       <div id="listMsg" class="msg hidden"></div>
+      <div class="selectall-row"><label><input type="checkbox" id="selectAllTop"> Select all links</label></div>
       <div class="table-wrap">
         <table>
           <thead><tr><th><input type="checkbox" id="selectAll"></th><th>Link</th><th>Destination</th><th>Availability</th><th>Scans</th><th>Actions</th></tr></thead>
@@ -153,12 +154,13 @@
       <h2>Trash</h2>
       <p class="muted">Restore or permanently delete trashed links and folders.</p>
       <p class="muted small">You can restore a link or folder up to 30 days after it is trashed. Restoring it also restores its QR redirects.</p>
-      <div id="trashSelBar" class="selbar hidden">
-        <span id="trashSelCount"></span>
+      <div id="trashSelBar" class="selbar">
+        <span id="trashSelCount">0 trashed item selected</span>
         <button class="btn" id="trashRestoreBtn">Restore</button>
         <button class="btn btn-danger" id="trashPermBtn">Delete permanently</button>
         <button class="btn" id="trashClearBtn">Clear</button>
       </div>
+      <div class="selectall-row"><label><input type="checkbox" id="trashSelectAllTop"> Select all links</label></div>
       <div class="table-wrap">
         <table>
           <thead><tr><th><input type="checkbox" id="trashSelectAll"></th><th>Link</th><th>Destination</th><th>Availability</th><th>Scans</th><th>Actions</th></tr></thead>
