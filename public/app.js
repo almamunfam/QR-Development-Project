@@ -274,13 +274,65 @@ $('#confirmMove').onclick=async()=>{
   closeModal('moveModal');selected.clear();await loadFolders();await loadLinks();
 };
 $('#exportSelBtn').onclick=()=>{window.location='/api/links/export?ids='+[...selected].join(',');};
-async function zipSel(fmt){
-  const r=await fetch('/api/qr-zip',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids:[...selected],format:fmt})});
-  if(!r.ok){const d=await r.json().catch(()=>({}));alert(d.error||'ZIP হয়নি।');return;}
+async function zipSel(fmt, design){
+  const r=await fetch('/api/qr-zip',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids:[...selected],format:fmt,...(design||{})})});
+  if(!r.ok){const d=await r.json().catch(()=>({}));throw new Error(d.error||'ZIP হয়নি।');}
   const blob=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`qr-${fmt}.zip`;a.click();
 }
-$('#zipSvgBtn').onclick=()=>zipSel('svg');
-$('#zipPngBtn').onclick=()=>zipSel('png');
+$('#zipSvgBtn').onclick=async()=>{try{await zipSel('svg');}catch(err){alert(err.message);}};
+$('#zipPngBtn').onclick=()=>openQrDesign();
+
+// ---- QR design popup (bulk bar "QR ZIP PNG") ----
+// Last chosen design is remembered in localStorage, so the popup opens
+// with the same choices next time. Defaults: 1024px, black on white,
+// border on (margin 4), error correction M.
+const QR_DESIGN_KEY='qrDesign';
+const QR_DESIGN_DEFAULT={size:1024,dark:'#000000',light:'#ffffff',border:true,margin:4,ecc:'M'};
+function loadQrDesign(){
+  try{return {...QR_DESIGN_DEFAULT,...(JSON.parse(localStorage.getItem(QR_DESIGN_KEY))||{})};}
+  catch{return {...QR_DESIGN_DEFAULT};}
+}
+function saveQrDesign(d){try{localStorage.setItem(QR_DESIGN_KEY,JSON.stringify(d));}catch{}}
+function readQrDesign(){
+  const border=$('#qrDesignBorder').checked;
+  return {size:Number($('#qrDesignSize').value),dark:$('#qrDesignDark').value,light:$('#qrDesignLight').value,border,margin:border?Number($('#qrDesignMargin').value):0,ecc:$('#qrDesignEcc').value};
+}
+function applyQrDesignToForm(d){
+  $('#qrDesignSize').value=String(d.size);
+  $('#qrDesignDark').value=d.dark;$('#qrDesignLight').value=d.light;
+  $('#qrDesignBorder').checked=!!d.border;
+  $('#qrDesignMargin').value=String(d.margin);
+  $('#qrDesignMargin').disabled=!d.border;
+  $('#qrDesignEcc').value=d.ecc;
+}
+function updateQrDesignPreview(){
+  const id=[...selected][0];if(!id)return;
+  const d=readQrDesign();
+  const q=new URLSearchParams({size:String(d.size),dark:d.dark,light:d.light,margin:String(d.margin),ecc:d.ecc});
+  $('#qrDesignPreview').src='/api/links/'+id+'/qr.png?'+q;
+}
+function openQrDesign(){
+  if(!selected.size)return alert('আগে একটা লিংক সিলেক্ট করুন।');
+  $('#qrDesignCount').textContent=selected.size+'টি লিংকের QR ZIP PNG ডাউনলোড হবে।';
+  hideMsg($('#qrDesignMsg'));
+  applyQrDesignToForm(loadQrDesign());
+  updateQrDesignPreview();
+  openModal('qrDesignModal');
+}
+['qrDesignSize','qrDesignDark','qrDesignLight','qrDesignBorder','qrDesignMargin','qrDesignEcc'].forEach(id=>{
+  $('#'+id).addEventListener('input',()=>{
+    if(id==='qrDesignBorder')$('#qrDesignMargin').disabled=!$('#qrDesignBorder').checked;
+    saveQrDesign(readQrDesign());updateQrDesignPreview();
+  });
+  $('#'+id).addEventListener('change',()=>{saveQrDesign(readQrDesign());updateQrDesignPreview();});
+});
+$('#qrDesignDownload').onclick=async()=>{
+  const d=readQrDesign();saveQrDesign(d);
+  try{
+    await zipSel('png',{size:d.size,dark:d.dark,light:d.light,margin:d.margin,ecc:d.ecc});
+    closeModal('qrDesignModal');toast('QR ZIP ডাউনলোড হচ্ছে।');
+  }catch(err){showMsg($('#qrDesignMsg'),err.message,'error');}
+};
 $('#dlSelPngBtn').onclick=async()=>{
   for(const id of selected){const a=document.createElement('a');a.href='/api/links/'+id+'/qr.png';a.download='';a.click();await new Promise(r=>setTimeout(r,300));}
 };
