@@ -261,19 +261,29 @@
       <option value="512">512 px</option>
       <option value="1024">1024 px</option>
       <option value="2048">2048 px</option>
+      <option value="custom">Custom…</option>
     </select>
+  </label>
+  <label id="qrDesignSizeCustomWrap" class="hidden">Custom সাইজ (px)
+    <input type="number" id="qrDesignSizeCustom" min="64" max="2048" step="1" placeholder="যেমন 160">
+    <span class="hint">৬৪–২০৪৮ px — যেমন 160 লিখলে QR হবে ঠিক 160x160</span>
   </label>
   <div class="grid2">
     <label>QR রং <input type="color" id="qrDesignDark" value="#000000"></label>
     <label>ব্যাকগ্রাউন্ড রং <input type="color" id="qrDesignLight" value="#ffffff"></label>
   </div>
   <label><input type="checkbox" id="qrDesignBorder" checked style="width:auto"> বর্ডার (quiet zone) থাকবে</label>
-  <label>বর্ডারের সাইজ
+  <label>বর্ডারের সাইজ (px)
     <select id="qrDesignMargin">
       <option value="0">0 — কোনো বর্ডার নেই</option>
-      <option value="2">2</option>
-      <option value="4">4</option>
+      <option value="2">2 px</option>
+      <option value="4">4 px</option>
+      <option value="custom">Custom…</option>
     </select>
+  </label>
+  <label id="qrDesignMarginCustomWrap" class="hidden">Custom বর্ডার (px)
+    <input type="number" id="qrDesignMarginCustom" min="0" max="50" step="1" placeholder="যেমন 1 বা 4">
+    <span class="hint">০–৫০ px — QR-এর চারপাশের সাদা ফ্রেমের পুরুত্ব</span>
   </label>
   <label>Error correction
     <select id="qrDesignEcc">
