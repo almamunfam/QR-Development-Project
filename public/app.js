@@ -468,6 +468,162 @@ $('#editForm').onsubmit=async e=>{
   }catch(err){showMsg($('#editMsg'),err.message,'error');}
 };
 
+// ---- Website Theme (site-wide, admin-controlled) ----
+// The theme is loaded from GET /api/settings on every page load (no login
+// needed to READ it) and applied as CSS variables, so the admin's theme
+// shows on the login page, My links, Trash, Create, Bulk, plan dialog,
+// QR design popup, Admin dashboard and user control page — for every user.
+// Defaults below match the current dark-teal look, so nothing changes
+// visually until the admin saves a new theme.
+let themeFonts = [];
+let currentTheme = null;
+const THEME_DEFAULTS = { accentColor:'#14b8a6', backgroundColor:'#0f1115', cardColor:'#1a1d23', textColor:'#f1f3f5', mutedColor:'#9aa3af', headingFontFamily:'system', headingFontSize:22, headingFontWeight:700, headingFontStyle:'normal', bodyFontFamily:'system', bodyFontSize:15, bodyLineHeight:1.5, buttonBackgroundColor:'#2dd4bf', buttonTextColor:'#062a26', buttonFontSize:14, buttonFontFamily:'system', buttonBorderRadius:10 };
+const THEME_FONT_STACKS = { system:'system-ui,-apple-system,"Segoe UI",sans-serif', arial:'Arial,Helvetica,sans-serif', verdana:'Verdana,Geneva,sans-serif', georgia:'Georgia,"Times New Roman",serif', times:'"Times New Roman",Times,serif', courier:'"Courier New",Courier,monospace', tahoma:'Tahoma,Geneva,sans-serif' };
+const THEME_FONT_LABELS = { system:'System (ডিফল্ট)', arial:'Arial', verdana:'Verdana', georgia:'Georgia (serif)', times:'Times New Roman (serif)', courier:'Courier New (monospace)', tahoma:'Tahoma' };
+function applyTheme(s){
+  if(!s) return;
+  const r=document.documentElement.style;
+  const stack=k=>THEME_FONT_STACKS[k]||THEME_FONT_STACKS.system;
+  r.setProperty('--accent', s.accentColor);
+  r.setProperty('--accent-bright', s.accentColor);
+  r.setProperty('--accent-dark', s.accentColor);
+  r.setProperty('--link', s.accentColor);
+  r.setProperty('--bg', s.backgroundColor);
+  r.setProperty('--surface', s.cardColor);
+  r.setProperty('--surface-2', s.cardColor);
+  r.setProperty('--text', s.textColor);
+  r.setProperty('--muted', s.mutedColor);
+  r.setProperty('--heading-font', stack(s.headingFontFamily));
+  r.setProperty('--heading-size', s.headingFontSize+'px');
+  r.setProperty('--heading-weight', String(s.headingFontWeight));
+  r.setProperty('--heading-style', s.headingFontStyle);
+  r.setProperty('--body-font', stack(s.bodyFontFamily));
+  r.setProperty('--body-size', s.bodyFontSize+'px');
+  r.setProperty('--body-line-height', String(s.bodyLineHeight));
+  r.setProperty('--btn-bg', s.buttonBackgroundColor);
+  r.setProperty('--btn-color', s.buttonTextColor);
+  r.setProperty('--btn-font', stack(s.buttonFontFamily));
+  r.setProperty('--btn-size', s.buttonFontSize+'px');
+  r.setProperty('--btn-radius', s.buttonBorderRadius+'px');
+  currentTheme = s;
+}
+async function loadThemeSettings(){
+  try{
+    const d=await api('/api/settings');
+    if(d.fonts && d.fonts.length) themeFonts=d.fonts;
+    applyTheme(d.settings);
+  }catch{ applyTheme(THEME_DEFAULTS); }
+}
+function fillThemeFontSelects(){
+  const list=(themeFonts && themeFonts.length)?themeFonts:Object.keys(THEME_FONT_STACKS).map(k=>({key:k,label:THEME_FONT_LABELS[k]}));
+  ['#themeHeadingFont','#themeBodyFont','#themeButtonFont'].forEach(sel=>{
+    const el=$(sel);if(!el)return;
+    el.innerHTML=list.map(f=>`<option value="${f.key}">${esc(f.label)}</option>`).join('');
+  });
+}
+function fillThemeForm(s){
+  const v={...THEME_DEFAULTS,...(s||{})};
+  $('#themeAccentColor').value=v.accentColor;
+  $('#themeBackgroundColor').value=v.backgroundColor;
+  $('#themeCardColor').value=v.cardColor;
+  $('#themeTextColor').value=v.textColor;
+  $('#themeMutedColor').value=v.mutedColor;
+  $('#themeHeadingFont').value=v.headingFontFamily;
+  $('#themeHeadingSize').value=v.headingFontSize;
+  $('#themeHeadingWeight').value=String(v.headingFontWeight);
+  $('#themeHeadingStyle').value=v.headingFontStyle;
+  $('#themeBodyFont').value=v.bodyFontFamily;
+  $('#themeBodySize').value=v.bodyFontSize;
+  $('#themeBodyLineHeight').value=v.bodyLineHeight;
+  $('#themeButtonBg').value=v.buttonBackgroundColor;
+  $('#themeButtonText').value=v.buttonTextColor;
+  $('#themeButtonFont').value=v.buttonFontFamily;
+  $('#themeButtonSize').value=v.buttonFontSize;
+  $('#themeButtonRadius').value=v.buttonBorderRadius;
+}
+function readThemeForm(){
+  const n=(id)=>Number($(id).value);
+  return {
+    accentColor:$('#themeAccentColor').value, backgroundColor:$('#themeBackgroundColor').value,
+    cardColor:$('#themeCardColor').value, textColor:$('#themeTextColor').value, mutedColor:$('#themeMutedColor').value,
+    headingFontFamily:$('#themeHeadingFont').value, headingFontSize:n('#themeHeadingSize'),
+    headingFontWeight:n('#themeHeadingWeight'), headingFontStyle:$('#themeHeadingStyle').value,
+    bodyFontFamily:$('#themeBodyFont').value, bodyFontSize:n('#themeBodySize'),
+    bodyLineHeight:Number($('#themeBodyLineHeight').value),
+    buttonBackgroundColor:$('#themeButtonBg').value, buttonTextColor:$('#themeButtonText').value,
+    buttonFontFamily:$('#themeButtonFont').value, buttonFontSize:n('#themeButtonSize'),
+    buttonBorderRadius:n('#themeButtonRadius'),
+  };
+}
+// Live preview: the sample heading / paragraph / button in the Theme page
+// update as the admin changes any control — before saving.
+function updateThemePreview(){
+  const v=readThemeForm();
+  const stack=k=>THEME_FONT_STACKS[k]||THEME_FONT_STACKS.system;
+  const prev=$('#themePreview');if(!prev)return;
+  prev.style.background=v.cardColor;prev.style.color=v.textColor;
+  const h=$('#themePreviewHeading');
+  h.style.fontFamily=stack(v.headingFontFamily);h.style.fontSize=v.headingFontSize+'px';
+  h.style.fontWeight=v.headingFontWeight;h.style.fontStyle=v.headingFontStyle;h.style.color=v.textColor;
+  const p=$('#themePreviewPara');
+  p.style.fontFamily=stack(v.bodyFontFamily);p.style.fontSize=v.bodyFontSize+'px';
+  p.style.lineHeight=v.bodyLineHeight;p.style.color=v.textColor;
+  const b=$('#themePreviewBtn');
+  b.style.background=v.buttonBackgroundColor;b.style.color=v.buttonTextColor;
+  b.style.fontFamily=stack(v.buttonFontFamily);b.style.fontSize=v.buttonFontSize+'px';
+  b.style.borderRadius=v.buttonBorderRadius+'px';b.style.borderColor=v.buttonBackgroundColor;
+  $$('#themeSwatches .theme-swatch').forEach(sw=>sw.classList.toggle('active',sw.dataset.color===v.accentColor));
+}
+// Quick accent presets.
+const THEME_ACCENT_PRESETS=['#14b8a6','#2563eb','#7c3aed','#16a34a','#ea580c','#db2777','#0f766e','#0891b2'];
+(function buildThemeSwatches(){
+  const box=$('#themeSwatches');if(!box)return;
+  box.innerHTML=THEME_ACCENT_PRESETS.map(c=>`<button type="button" class="theme-swatch" data-color="${c}" style="background:${c}" title="${c}" aria-label="Accent ${c}"></button>`).join('');
+  box.addEventListener('click',e=>{
+    const sw=e.target.closest('.theme-swatch');if(!sw)return;
+    $('#themeAccentColor').value=sw.dataset.color;updateThemePreview();
+  });
+})();
+['themeAccentColor','themeBackgroundColor','themeCardColor','themeTextColor','themeMutedColor','themeHeadingFont','themeHeadingSize','themeHeadingWeight','themeHeadingStyle','themeBodyFont','themeBodySize','themeBodyLineHeight','themeButtonBg','themeButtonText','themeButtonFont','themeButtonSize','themeButtonRadius'].forEach(id=>{
+  const el=document.getElementById(id);if(el)el.addEventListener('input',updateThemePreview);
+});
+async function loadThemeForm(){
+  try{
+    const d=await api('/api/settings');
+    if(d.fonts && d.fonts.length) themeFonts=d.fonts;
+    fillThemeFontSelects();fillThemeForm(d.settings);updateThemePreview();
+  }catch(err){showMsg($('#themeMsg'),err.message,'error');}
+}
+$('#themeForm').onsubmit=async e=>{
+  e.preventDefault();
+  try{
+    const d=await api('/api/admin/settings',{method:'PUT',body:JSON.stringify(readThemeForm())});
+    applyTheme(d.settings);updateThemePreview();
+    showMsg($('#themeMsg'),'থিম সেভ হয়েছে — পুরো ওয়েবসাইটে এখন নতুন থিম দেখাবে।','ok');
+    toast('থিম সেভ হয়েছে।');
+  }catch(err){showMsg($('#themeMsg'),err.message,'error');}
+};
+$('#themeResetBtn').onclick=async()=>{
+  if(!confirm('থিম ডিফল্টে (ডার্ক + টিল) ফিরিয়ে নেবেন?'))return;
+  try{
+    const d=await api('/api/admin/settings/reset',{method:'POST'});
+    applyTheme(d.settings);fillThemeForm(d.settings);updateThemePreview();
+    showMsg($('#themeMsg'),'থিম ডিফল্টে ফিরিয়ে দেওয়া হয়েছে।','ok');
+  }catch(err){showMsg($('#themeMsg'),err.message,'error');}
+};
+
+// ---- Admin navigation ----
+// Each nav item opens its own dedicated admin page/section: Dashboard
+// (stats), Users, Website Theme, Membership Requests, Activity.
+let adminSection='overview';
+function showAdminSection(name){
+  adminSection=name;
+  $$('#adminNav .tab').forEach(x=>x.classList.toggle('active',x.dataset.adminSection===name));
+  ['overview','users','theme','requests','activity'].forEach(x=>$('#adminSec-'+x).classList.toggle('hidden',x!==name));
+  if(name==='theme')loadThemeForm();
+}
+$$('#adminNav .tab').forEach(b=>b.onclick=()=>showAdminSection(b.dataset.adminSection));
+
 // ---- Admin dashboard (admins only) ----
 // Read-only on user data: the admin UI has NO edit/delete buttons for
 // user links, folders or accounts — only plan/role change and block/unblock.
@@ -506,6 +662,9 @@ async function loadAdmin(){
       <button class="btn btn-danger" onclick="adminDecideRequest('${x.id}','reject')">Reject</button></p>`).join(''):'<p class="muted">কোনো pending অনুরোধ নেই।</p>';
     const a=await api('/api/admin/activity?limit=50');
     $('#adminActivity').innerHTML=a.activity.map(x=>`<p><small>${esc((x.createdAt||'').replace('T',' ').slice(0,19))}</small> — <b>${esc(x.email||'')}</b> ${esc(x.action)}: ${esc(x.details||'')}</p>`).join('')||'<p class="muted">এখনো কোনো অ্যাক্টিভিটি নেই।</p>';
+    // Keep the admin on the section they were viewing (Users / Theme /
+    // Requests / Activity) instead of jumping back to Overview.
+    showAdminSection(adminSection);
   }catch(err){showMsg($('#adminMsg'),err.message,'error');}
 }
 // Dedicated per-user control page: "View activity" / a user name opens
@@ -633,4 +792,7 @@ $('#requestPlanBtn').onclick=async()=>{
   }catch(err){showMsg($('#planMsg'),err.message,'error');}
 };
 
-loadMe();
+// Load the site-wide theme first (public read, works logged-out too),
+// then the current user — so the login page itself already shows the
+// admin's chosen theme.
+loadThemeSettings().finally(()=>loadMe());
