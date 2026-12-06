@@ -30,6 +30,39 @@ function titleFileName(label, ext, used) {
   }
   return name;
 }
+// QR design options (from the QR design popup, POST body or query string).
+// Defaults keep the old output identical when nothing is given.
+// size 256-2048 px, colours must be #rrggbb hex, margin 0-10 modules,
+// ecc one of L/M/Q/H. Returns {design} or {error} (Bengali 400 message).
+function parseDesign(src) {
+  const s = src || {};
+  const design = { size: 512, dark: '#000000', light: '#FFFFFF', margin: 2, ecc: 'M' };
+  if (s.size !== undefined && s.size !== '') {
+    const n = Number(s.size);
+    if (!Number.isInteger(n) || n < 256 || n > 2048) return { error: 'QR সাইজ ২৫৬ থেকে ২০৪৮ পিক্সেলের মধ্যে হতে হবে।' };
+    design.size = n;
+  }
+  const hex = /^#[0-9a-fA-F]{6}$/;
+  if (s.dark !== undefined && s.dark !== '') {
+    if (!hex.test(String(s.dark))) return { error: 'QR রং সঠিক hex হতে হবে, যেমন #ff0000।' };
+    design.dark = String(s.dark);
+  }
+  if (s.light !== undefined && s.light !== '') {
+    if (!hex.test(String(s.light))) return { error: 'ব্যাকগ্রাউন্ড রং সঠিক hex হতে হবে, যেমন #ffffff।' };
+    design.light = String(s.light);
+  }
+  if (s.margin !== undefined && s.margin !== '') {
+    const n = Number(s.margin);
+    if (!Number.isInteger(n) || n < 0 || n > 10) return { error: 'বর্ডার ০ থেকে ১০-এর মধ্যে হতে হবে।' };
+    design.margin = n;
+  }
+  if (s.ecc !== undefined && s.ecc !== '') {
+    const e = String(s.ecc).toUpperCase();
+    if (!['L', 'M', 'Q', 'H'].includes(e)) return { error: 'Error correction L, M, Q বা H হতে হবে।' };
+    design.ecc = e;
+  }
+  return { design };
+}
 // Content-Disposition that keeps the exact title (incl. Bengali / spaces):
 // plain filename as an ASCII-safe fallback + RFC 5987 filename* (UTF-8).
 function downloadDisposition(name) {
@@ -39,8 +72,11 @@ function downloadDisposition(name) {
 router.get('/links/:id/qr.png', auth.requireAuth, async (req, res) => {
   const link = myLink(req, req.params.id);
   if (!link) return res.status(404).json({ error: 'লিংক পাওয়া যায়নি।' });
+  // Optional design query params (used by the QR design popup live preview).
+  const parsed = parseDesign(req.query);
+  if (parsed.error) return res.status(400).json({ error: parsed.error });
   try {
-    const buf = await qr.pngBuffer(shortUrl(req, link.alias));
+    const buf = await qr.pngBuffer(shortUrl(req, link.alias), parsed.design);
     res.setHeader('Content-Type', 'image/png');
     res.setHeader('Content-Disposition', downloadDisposition(titleFileName(link.label, 'png')));
     res.send(buf);
@@ -66,6 +102,11 @@ router.post('/qr-zip', auth.requireAuth, async (req, res) => {
   const ids = (req.body || {}).ids || [];
   const links = store.getLinks().filter(l => ids.includes(l.id) && l.userId === req.session.userId && !l.trash);
   if (!links.length) return res.status(400).json({ error: 'কোনো লিংক সিলেক্ট করা হয়নি।' });
+  // Design options apply to PNG ZIPs (from the QR design popup); SVG ZIPs
+  // ignore size but keep colour/margin/ecc. Invalid design -> 400.
+  const parsed = parseDesign(req.body || {});
+  if (parsed.error) return res.status(400).json({ error: parsed.error });
+  const design = parsed.design;
   res.setHeader('Content-Type', 'application/zip');
   res.setHeader('Content-Disposition', `attachment; filename="qr-${format}.zip"`);
   const archive = archiver('zip', { zlib: { level: 9 } });
@@ -73,8 +114,8 @@ router.post('/qr-zip', auth.requireAuth, async (req, res) => {
   const used = new Set();
   for (const l of links) {
     const url = shortUrl(req, l.alias);
-    if (format === 'svg') archive.append(await qr.svgString(url), { name: titleFileName(l.label, 'svg', used) });
-    else archive.append(await qr.pngBuffer(url), { name: titleFileName(l.label, 'png', used) });
+    if (format === 'svg') archive.append(await qr.svgString(url, design), { name: titleFileName(l.label, 'svg', used) });
+    else archive.append(await qr.pngBuffer(url, design), { name: titleFileName(l.label, 'png', used) });
   }
   await archive.finalize();
 });
