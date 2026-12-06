@@ -13,6 +13,9 @@ function publicUser(u) {
     id: u.id, name: u.name, email: u.email,
     plan: u.plan || 'free', role: u.role || 'user',
     memberRole: u.memberRole || u.plan || 'free',
+    // Access role — separate from membership (plan). Editor = full use,
+    // Viewer = read-only (can view/download, cannot create/edit/delete).
+    accessRole: u.accessRole || 'editor',
     status: u.status || 'active', createdAt: u.createdAt,
     lastActiveAt: u.lastActiveAt || null,
   } : null;
@@ -27,7 +30,7 @@ async function signup({ name, email, password }) {
   const users = store.getUsers();
   if (users.some(u => u.email === em)) throw Object.assign(new Error('এই ইমেইলে already অ্যাকাউন্ট আছে। লগইন করুন।'), { status: 400 });
   // Signup always creates a normal user — never an admin, never blocked.
-  const user = { id: crypto.randomUUID(), name: String(name || '').trim(), email: em, passwordHash: await bcrypt.hash(String(password), 10), plan: 'free', role: 'user', status: 'active', createdAt: new Date().toISOString(), lastActiveAt: new Date().toISOString() };
+  const user = { id: crypto.randomUUID(), name: String(name || '').trim(), email: em, passwordHash: await bcrypt.hash(String(password), 10), plan: 'free', role: 'user', accessRole: 'editor', status: 'active', createdAt: new Date().toISOString(), lastActiveAt: new Date().toISOString() };
   users.push(user); store.saveUsers(users);
   logActivity(user, 'signup', `নতুন অ্যাকাউন্ট: ${em}`);
   return publicUser(user);
@@ -46,6 +49,17 @@ async function login({ email, password }) {
 function currentUser(req) {
   if (!req.session || !req.session.userId) return null;
   return store.getUsers().find(u => u.id === req.session.userId) || null;
+}
+// Access-role gate: a Viewer is read-only. Any route that changes data
+// (create/edit/delete/move/trash/restore, bulk, folders) must use this
+// after requireAuth. Admins are exempt here — they never reach user-data
+// mutation routes for others anyway (src/admin.js:forbidAdminTouchingOthers).
+function requireEditor(req, res, next) {
+  const user = currentUser(req);
+  if (user && (user.accessRole || 'editor') === 'viewer') {
+    return res.status(403).json({ error: 'Viewer রোলে শুধু দেখা যায় — লিংক বানানো, এডিট বা ডিলিট করা যায় না। Editor রোল লাগলে অ্যাডমিনের সাথে যোগাযোগ করুন।' });
+  }
+  next();
 }
 function requireAuth(req, res, next) {
   const user = currentUser(req);
@@ -72,4 +86,4 @@ async function bootstrapAdminFromEnv() {
   console.log(`Admin অ্যাকাউন্ট তৈরি হয়েছে: ${email}`);
   return publicUser(admin);
 }
-module.exports = { signup, login, currentUser, publicUser, requireAuth, bootstrapAdminFromEnv, findByEmail };
+module.exports = { signup, login, currentUser, publicUser, requireAuth, requireEditor, bootstrapAdminFromEnv, findByEmail };
