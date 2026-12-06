@@ -32,14 +32,19 @@ function titleFileName(label, ext, used) {
 }
 // QR design options (from the QR design popup, POST body or query string).
 // Defaults keep the old output identical when nothing is given.
-// size 256-2048 px, colours must be #rrggbb hex, margin 0-10 modules,
-// ecc one of L/M/Q/H. Returns {design} or {error} (Bengali 400 message).
+// size 64-2048 px (custom sizes like 160 work), colours must be #rrggbb
+// hex, border 0-50 PIXELS (the popup's `margin` field is the border in
+// px, e.g. 1 or 4 — src/qr.js turns it into an exact px frame; the old
+// margin-in-modules meaning is gone from this API), ecc one of L/M/Q/H.
+// When no border is given, borderPx stays null and src/qr.js uses its
+// legacy margin of 2 modules, so the old default output is unchanged.
+// Returns {design} or {error} (Bengali 400 message).
 function parseDesign(src) {
   const s = src || {};
-  const design = { size: 512, dark: '#000000', light: '#FFFFFF', margin: 2, ecc: 'M' };
+  const design = { size: 512, dark: '#000000', light: '#FFFFFF', borderPx: null, ecc: 'M' };
   if (s.size !== undefined && s.size !== '') {
     const n = Number(s.size);
-    if (!Number.isInteger(n) || n < 256 || n > 2048) return { error: 'QR সাইজ ২৫৬ থেকে ২০৪৮ পিক্সেলের মধ্যে হতে হবে।' };
+    if (!Number.isInteger(n) || n < 64 || n > 2048) return { error: 'QR সাইজ ৬৪ থেকে ২০৪৮ পিক্সেলের মধ্যে হতে হবে।' };
     design.size = n;
   }
   const hex = /^#[0-9a-fA-F]{6}$/;
@@ -51,10 +56,14 @@ function parseDesign(src) {
     if (!hex.test(String(s.light))) return { error: 'ব্যাকগ্রাউন্ড রং সঠিক hex হতে হবে, যেমন #ffffff।' };
     design.light = String(s.light);
   }
-  if (s.margin !== undefined && s.margin !== '') {
-    const n = Number(s.margin);
-    if (!Number.isInteger(n) || n < 0 || n > 10) return { error: 'বর্ডার ০ থেকে ১০-এর মধ্যে হতে হবে।' };
-    design.margin = n;
+  const borderRaw = (s.borderPx !== undefined && s.borderPx !== '') ? s.borderPx : s.margin;
+  if (borderRaw !== undefined && borderRaw !== '') {
+    const n = Number(borderRaw);
+    if (!Number.isInteger(n) || n < 0 || n > 50) return { error: 'বর্ডার ০ থেকে ৫০ পিক্সেলের মধ্যে হতে হবে।' };
+    design.borderPx = n;
+  }
+  if (design.borderPx !== null && 2 * design.borderPx >= design.size) {
+    return { error: 'বর্ডার সাইজ QR সাইজের অর্ধেকের চেয়ে ছোট হতে হবে।' };
   }
   if (s.ecc !== undefined && s.ecc !== '') {
     const e = String(s.ecc).toUpperCase();
