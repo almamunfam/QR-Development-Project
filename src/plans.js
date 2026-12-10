@@ -90,6 +90,13 @@ function cannotMsg(action) {
   };
   return msgs[action] || 'তোমার রোলে এই কাজটি করা যায় না।';
 }
+// QR Studio daily limit: Free = PLANS.free.dailyCap (10/day), Premium
+// (Digital Standard) and VIP = unlimited (null). The number lives here
+// only — never hard-code it in the studio route.
+function studioDailyLimit(user) {
+  const plan = planOf(user);
+  return (plan.dailyCap === null || plan.dailyCap === undefined) ? null : plan.dailyCap;
+}
 function planLabel(n) { return n === Infinity ? 'Unlimited' : String(n); }
 // rows for the comparison table in the membership dialog
 function comparisonRows() {
@@ -106,4 +113,4 @@ function comparisonRows() {
   return rows;
 }
 function fmt(n) { return n === Infinity ? 'Unlimited' : String(n); }
-module.exports = { PLANS, PLAN_KEYS, MEMBERSHIP_OPTIONS, normalizePlanKey, membershipKey, membershipLabel, vipGuardError, planOf, planLabel, comparisonRows, fmt, can, cannotMsg };
+module.exports = { PLANS, PLAN_KEYS, MEMBERSHIP_OPTIONS, normalizePlanKey, membershipKey, membershipLabel, vipGuardError, planOf, planLabel, comparisonRows, fmt, can, cannotMsg, studioDailyLimit };
