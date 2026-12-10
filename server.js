@@ -1,4 +1,4 @@
-// Dynamic QR Manager — v2 (modular)
+// TP Publication QR Tools — v2 (modular)
 // Thin entry point only: loads config, mounts routers, serves public/, starts.
 // To add a future feature: add src/<feature>.js + src/routes/<feature>.js
 // and mount its router below. Do NOT edit src/links.js (the QR core).
@@ -29,10 +29,11 @@ app.use('/api/links', require('./src/routes/links'));
 app.use('/api/links/bulk', require('./src/routes/bulk'));
 app.use('/api/folders', require('./src/routes/folders'));
 app.use('/api', require('./src/routes/qr'));
+app.use('/api/studio', require('./src/routes/studio'));
 app.use('/r', require('./src/routes/redirect'));
 app.get('/', (req, res) => res.sendFile(require('path').join(config.PUBLIC_DIR, 'index.html')));
 
 // Optional admin bootstrap: if ADMIN_EMAIL + ADMIN_PASSWORD are set and
 // no admin exists yet, create that admin account on first run.
 require('./src/auth').bootstrapAdminFromEnv().catch(e => console.error('admin bootstrap error', e.message));
-app.listen(config.PORT, () => console.log(`Dynamic QR Manager v2 চলছে: http://localhost:${config.PORT}`));
+app.listen(config.PORT, () => console.log(`TP Publication QR Tools v2 চলছে: http://localhost:${config.PORT}`));
