@@ -79,10 +79,15 @@ CREATE TABLE IF NOT EXISTS links (
   scans INTEGER NOT NULL DEFAULT 0,
   trash BOOLEAN NOT NULL DEFAULT FALSE,
   availability TEXT NOT NULL DEFAULT 'Available',
+  design JSONB,
   created_at TIMESTAMPTZ,
   updated_at TIMESTAMPTZ,
   deleted_at TIMESTAMPTZ
 );
+-- The live Neon database was created before the design column existed:
+-- add it without touching any existing row (NULL = no saved design, the
+-- download falls back to the defaults, exactly like a bulk-created link).
+ALTER TABLE links ADD COLUMN IF NOT EXISTS design JSONB;
 CREATE INDEX IF NOT EXISTS links_user_idx ON links (user_id);
 CREATE TABLE IF NOT EXISTS folders (
   id TEXT PRIMARY KEY,
