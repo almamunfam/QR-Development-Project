@@ -19,6 +19,7 @@
 </header>
 
 <main class="container">
+  <a class="btn" href="/" style="margin-bottom:12px">← হোমে ফিরুন</a>
   <section class="card">
     <h1>QR Studio — সাধারণ QR বানান</h1>
     <p class="muted">এই QR স্ট্যাটিক — বানানোর পর এর ভেতরের লেখা বা লিংক আর বদলানো যায় না। ডেস্টিনেশন পরে বদলাতে চাইলে Dynamic QR Manager ব্যবহার করুন। এখানে বানানো QR ডাইনামিক লিংকের সাথে মেশে না — কোনো শর্ট লিংক, ডেটাবেজ রেকর্ড বা স্ক্যান হিসাব হয় না।</p>
@@ -105,7 +106,12 @@
           <option value="512">512 px</option>
           <option value="1024" selected>1024 px</option>
           <option value="2048">2048 px</option>
+          <option value="custom">Custom…</option>
         </select>
+      </label>
+      <label id="stSizeCustomWrap" class="hidden">Custom সাইজ (px)
+        <input type="number" id="stSizeCustom" min="64" max="2048" step="1" placeholder="যেমন 160">
+        <span class="hint">৬৪–২০৪৮ px — যেমন 160 লিখলে QR হবে ঠিক 160x160</span>
       </label>
       <label>Error correction
         <select id="stEcc">
