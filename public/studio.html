@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QR Studio — TP Publication QR Tools</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <!-- Separate page: the logo goes back to the home page (/), never to a
+       Dynamic QR view. Studio has its own session/state — nothing made
+       here ever touches the Dynamic QR links. -->
+  <button class="brand" id="brandHomeBtn" type="button" title="হোম পেজে ফিরুন">📱 TP Publication QR Tools</button>
+  <div id="userBox" class="hidden">
+    <span id="userEmail"></span>
+    <button id="logoutBtn" class="btn btn-ghost">লগআউট</button>
+  </div>
+</header>
+
+<main class="container">
+  <section class="card">
+    <h1>QR Studio — সাধারণ QR বানান</h1>
+    <p class="muted">এই QR স্ট্যাটিক — বানানোর পর এর ভেতরের লেখা বা লিংক আর বদলানো যায় না। ডেস্টিনেশন পরে বদলাতে চাইলে Dynamic QR Manager ব্যবহার করুন। এখানে বানানো QR ডাইনামিক লিংকের সাথে মেশে না — কোনো শর্ট লিংক, ডেটাবেজ রেকর্ড বা স্ক্যান হিসাব হয় না।</p>
+    <p id="studioUsage" class="muted"></p>
+    <div id="studioMsg" class="msg hidden"></div>
+
+    <div class="tabs">
+      <button class="tab active" id="stTabSingle" type="button">একটা QR</button>
+      <button class="tab" id="stTabBulk" type="button">Bulk QR</button>
+      <button class="tab" id="stTabCsv" type="button">CSV Import</button>
+    </div>
+
+    <!-- Single QR -->
+    <div id="stSecSingle">
+      <div class="tabs">
+        <button class="tab active" id="stTypeUrl" type="button">🔗 URL</button>
+        <button class="tab" id="stTypeText" type="button">📝 Text</button>
+      </div>
+      <label id="stUrlWrap">URL * <input id="stContent" type="text" placeholder="https://example.com/page"></label>
+      <label id="stTextWrap" class="hidden">লেখা * <textarea id="stText" rows="4" placeholder="যেকোনো লেখা লিখুন…"></textarea></label>
+      <label>ফাইলের নাম (ঐচ্ছিক) <input id="stTitle" type="text" placeholder="খালি রাখলে নাম হবে qr.png"></label>
+      <div class="studio-preview">
+        <img id="stPreviewImg" class="hidden" alt="QR প্রিভিউ">
+        <p class="muted small">লাইভ প্রিভিউ — টাইপ করলেই QR বদলে যাবে। প্রিভিউ দেখলে দৈনিক লিমিট কমে না।</p>
+      </div>
+      <div class="row">
+        <button class="btn btn-primary" id="stGenerateBtn" type="button">QR বানান</button>
+      </div>
+    </div>
+
+    <!-- Bulk QR -->
+    <div id="stSecBulk" class="hidden">
+      <p class="muted">এক লাইনে একটা করে QR — একসাথে সর্বোচ্চ ১০০টি। প্রতিটা QR দৈনিক লিমিটে গোনা হয়; লিমিট শেষ হলে বাকিগুলো বাদ যাবে।</p>
+      <div class="grid2">
+        <label>টাইপ
+          <select id="stBulkType">
+            <option value="url">URL</option>
+            <option value="text">Text</option>
+          </select>
+        </label>
+        <label>ফরম্যাট
+          <select id="stBulkFormat">
+            <option value="plain">শুধু URL / লেখা</option>
+            <option value="pipe">টাইটেল | URL — যেমন: হোম পেজ | https://example.com</option>
+            <option value="space">টাইটেল URL — যেমন: হোম-পেজ https://example.com</option>
+          </select>
+        </label>
+      </div>
+      <label>সারি * <textarea id="stBulkText" rows="7" placeholder="https://example.com/page-1&#10;হোম পেজ | https://example.com&#10;অধ্যায় ১ | https://example.com/book"></textarea></label>
+      <p id="stBulkCount" class="muted small"></p>
+      <div class="row">
+        <button class="btn" id="stBulkClearBtn" type="button">Clear form</button>
+        <button class="btn btn-primary" id="stBulkGenerateBtn" type="button">Bulk QR বানান</button>
+      </div>
+    </div>
+
+    <!-- CSV Import -->
+    <div id="stSecCsv" class="hidden">
+      <p class="muted small">.csv ফাইল আপলোড করুন — কলাম <code>title,url</code> (প্রথম সারি হেডার, দ্বিতীয় সারি থেকে ডেটা)। ফাইল সিলেক্ট করলে শুধু সারি গোনা হবে — QR বানানো হবে শুধু Generate চাপলে।</p>
+      <div class="row">
+        <input type="file" id="stCsvFile" accept=".csv,text/csv">
+        <button class="btn" type="button" id="stCsvSampleBtn">Sample CSV</button>
+      </div>
+      <p id="stCsvCount" class="muted small"></p>
+      <div class="row">
+        <button class="btn btn-primary" id="stCsvGenerateBtn" type="button">Generate from CSV</button>
+      </div>
+    </div>
+
+    <!-- Design (page) — same design model as the Dynamic QR design popup.
+         Choices are remembered in localStorage ('qrDesign'), shared with
+         the Dynamic popup and the Studio ZIP popup. -->
+    <h3>ডিজাইন</h3>
+    <p class="muted small">তাড়াতাড়ি বেছে নিন:</p>
+    <div class="row" style="justify-content:flex-start">
+      <button class="btn st-preset" type="button" data-preset="classic">Classic</button>
+      <button class="btn st-preset" type="button" data-preset="blue">Blue</button>
+      <button class="btn st-preset" type="button" data-preset="dark">Dark</button>
+      <button class="btn st-preset" type="button" data-preset="green">Green</button>
+    </div>
+    <div class="grid2">
+      <label>QR সাইজ
+        <select id="stSize">
+          <option value="512">512 px</option>
+          <option value="1024" selected>1024 px</option>
+          <option value="2048">2048 px</option>
+        </select>
+      </label>
+      <label>Error correction
+        <select id="stEcc">
+          <option value="L">L — কম</option>
+          <option value="M" selected>M — মাঝারি</option>
+          <option value="Q">Q — বেশি</option>
+          <option value="H">H — সবচেয়ে বেশি</option>
+        </select>
+      </label>
+      <label>QR রং <input type="color" id="stDark" value="#000000"></label>
+      <label>ব্যাকগ্রাউন্ড রং <input type="color" id="stLight" value="#ffffff"></label>
+      <label>বর্ডার (px) <input type="number" id="stBorder" min="0" max="50" step="1" value="4"></label>
+    </div>
+  </section>
+
+  <!-- Results — this page's own session only. -->
+  <section class="card">
+    <h2>ফলাফল <span id="stResultCount" class="muted small"></span></h2>
+    <p class="muted small">ডাউনলোড করলে আর গোনা হয় না — QR বানানোর সময়ই একবার গোনা হয়েছে।</p>
+    <div class="row" style="justify-content:flex-start">
+      <button class="btn" id="stZipAllPngBtn" type="button">Download All ZIP PNG</button>
+      <button class="btn" id="stZipAllJpgBtn" type="button">Download All ZIP JPG</button>
+      <button class="btn" id="stZipAllSvgBtn" type="button">Download All ZIP SVG</button>
+      <button class="btn" id="stZipSelBtn" type="button">Download Selected ZIP</button>
+      <button class="btn" id="stManifestBtn" type="button">Manifest CSV</button>
+      <button class="btn btn-danger" id="stClearBtn" type="button">Clear Results</button>
+    </div>
+    <div id="stResults" class="studio-results"></div>
+    <p id="stEmptyMsg" class="muted">এখনো কোনো QR বানানো হয়নি। উপরে একটা QR বানান, অথবা Bulk / CSV থেকে অনেকগুলো একসাথে বানান।</p>
+  </section>
+
+  <p class="muted small footer">QR Studio — স্ট্যাটিক QR, লগইন আবশ্যক — Free দিনে ১০টি, Premium/VIP আনলিমিটেড</p>
+</main>
+
+<!-- QR style popup (Studio ZIP) — opens BEFORE any ZIP downloads:
+     presets, custom size, QR/background colour, border, live preview.
+     "Download ZIP" is the only button that builds the ZIP. -->
+<div id="stZipModal" class="modal hidden"><div class="modal-card">
+  <button class="btn btn-ghost" data-close="stZipModal">✕ Close</button>
+  <h3>QR স্টাইল — ZIP ডাউনলোড</h3>
+  <p class="muted small" id="stZipCount"></p>
+  <img id="stZipPreview" alt="QR প্রিভিউ">
+  <div id="stZipMsg" class="msg hidden"></div>
+  <label>ফরম্যাট
+    <select id="stZipFormat">
+      <option value="png">PNG</option>
+      <option value="jpg">JPG</option>
+      <option value="svg">SVG</option>
+    </select>
+  </label>
+  <p class="muted small">প্রিসেট:</p>
+  <div class="row" style="justify-content:flex-start">
+    <button class="btn st-zip-preset" type="button" data-preset="classic">Classic</button>
+    <button class="btn st-zip-preset" type="button" data-preset="blue">Blue</button>
+    <button class="btn st-zip-preset" type="button" data-preset="dark">Dark</button>
+    <button class="btn st-zip-preset" type="button" data-preset="green">Green</button>
+  </div>
+  <label>QR সাইজ
+    <select id="stZipSize">
+      <option value="512">512 px</option>
+      <option value="1024">1024 px</option>
+      <option value="2048">2048 px</option>
+      <option value="custom">Custom…</option>
+    </select>
+  </label>
+  <label id="stZipSizeCustomWrap" class="hidden">Custom সাইজ (px)
+    <input type="number" id="stZipSizeCustom" min="64" max="2048" step="1" placeholder="যেমন 160">
+    <span class="hint">৬৪–২০৪৮ px — যেমন 160 লিখলে QR হবে ঠিক 160x160</span>
+  </label>
+  <div class="grid2">
+    <label>QR রং <input type="color" id="stZipDark" value="#000000"></label>
+    <label>ব্যাকগ্রাউন্ড রং <input type="color" id="stZipLight" value="#ffffff"></label>
+  </div>
+  <label><input type="checkbox" id="stZipBorder" checked style="width:auto"> বর্ডার (quiet zone) থাকবে</label>
+  <label>বর্ডারের সাইজ (px)
+    <select id="stZipMargin">
+      <option value="0">0 — কোনো বর্ডার নেই</option>
+      <option value="2">2 px</option>
+      <option value="4">4 px</option>
+      <option value="custom">Custom…</option>
+    </select>
+  </label>
+  <label id="stZipMarginCustomWrap" class="hidden">Custom বর্ডার (px)
+    <input type="number" id="stZipMarginCustom" min="0" max="50" step="1" placeholder="যেমন 1 বা 4">
+    <span class="hint">০–৫০ px — QR-এর চারপাশের সাদা ফ্রেমের পুরুত্ব</span>
+  </label>
+  <label>Error correction
+    <select id="stZipEcc">
+      <option value="L">L — কম</option>
+      <option value="M">M — মাঝারি</option>
+      <option value="Q">Q — বেশি</option>
+      <option value="H">H — সবচেয়ে বেশি</option>
+    </select>
+  </label>
+  <div class="row">
+    <button class="btn btn-ghost" type="button" data-close="stZipModal">Cancel</button>
+    <button class="btn btn-primary" type="button" id="stZipDownload">Download ZIP</button>
+  </div>
+</div></div>
+
+<div id="toast" class="toast hidden"></div>
+<script src="csv.js"></script>
+<script src="theme.js"></script>
+<script src="studio.js"></script>
+</body>
+</html>
