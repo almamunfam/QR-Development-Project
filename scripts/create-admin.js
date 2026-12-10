@@ -51,6 +51,7 @@ function askHidden(question) {
 }
 
 async function main() {
+  await store.init(); // Postgres mode: create schema + load cache first
   const email = String(process.argv[2] || process.env.ADMIN_EMAIL || DEFAULT_ADMIN_EMAIL).trim().toLowerCase();
   if (!/^\S+@\S+\.\S+$/.test(email)) { console.error('সঠিক ইমেইল দিন। যেমন: node scripts/create-admin.js mamun204696@gmail.com'); process.exit(1); }
   const users = store.getUsers();
