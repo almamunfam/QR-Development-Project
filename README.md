@@ -145,11 +145,26 @@ node scripts/create-admin.js mamun204696@gmail.com
 - **ZIP ডাউনলোড (স্টাইল পপআপসহ)** — "Download All ZIP PNG/JPG/SVG" (পেজের সব QR) আর "Download Selected ZIP" (টিক দেওয়া QR) — দুটোতেই আগে QR স্টাইল পপআপ আসে: প্রিসেট, Custom সাইজ, QR/ব্যাকগ্রাউন্ড রং, বর্ডার, Error correction, ফরম্যাট (PNG/JPG/SVG), লাইভ প্রিভিউ; শেষ পছন্দ localStorage-এ মনে রাখা হয় (Dynamic পপআপের সাথে একই `qrDesign` কি)। "Download ZIP" চাপলেই ZIP তৈরি হয় — ZIP বানানো দৈনিক লিমিটে গোনা হয় না। ফাইলের নাম টাইটেল হুবহু যেমন লেখা। Manifest CSV-ও নামানো যায়।
 - **দৈনিক লিমিট:** Free প্ল্যানে দিনে **১০টি**, Premium (Digital Standard) আর VIP-তে **আনলিমিটেড**। লিমিটের সংখ্যাটা শুধু `src/plans.js`-এ থাকে (`studioDailyLimit()`, Free-র `dailyCap: 10` ব্যবহার করে)। লাইভ প্রিভিউ আর ZIP ডাউনলোড লিমিট কমায় না — শুধু আসল Generate/Bulk গোনা হয়।
 - **ডাউনলোড:** PNG আর JPG সবার জন্য; SVG পেতে Premium/VIP লাগে (আগের প্ল্যানের নিয়ম, `can(user,'svg')`) — Free-র জবাবে `svg: null` আসে। ফাইলের নাম টাইটেল হুবহু যেমন লেখা (শুধু Windows-এ অবৈধ অক্ষর বদলায়) — টাইটেল না দিলে `qr.png` / `qr.jpg` / `qr.svg`।
-- **আলাদা মডিউল:** `src/studio.js` (কনটেন্ট এনকোডিং + দৈনিক ব্যবহারের হিসাব, `data/studio_usage.json`-এ; PNG থেকে JPG বানানো + সব ফরম্যাট একসাথে রেন্ডার করা) আর `src/routes/studio.js` (`POST /api/studio/generate`, `POST /api/studio/bulk`, `POST /api/studio/zip`, `GET /api/studio/usage`) — `src/links.js` আর `src/qr.js` ছোঁয়া হয়নি।
+- **আলাদা মডিউল:** `src/studio.js` (কনটেন্ট এনকোডিং + দৈনিক ব্যবহারের হিসাব — স্টোরে থাকে, JSON মোডে `data/studio_usage.json`, Postgres মোডে `studio_usage` টেবিল; PNG থেকে JPG বানানো + সব ফরম্যাট একসাথে রেন্ডার করা) আর `src/routes/studio.js` (`POST /api/studio/generate`, `POST /api/studio/bulk`, `POST /api/studio/zip`, `GET /api/studio/usage`) — `src/links.js` আর `src/qr.js` ছোঁয়া হয়নি।
+
+## ডেটাবেজ (Postgres — Neon)
+
+ডেটা দুইভাবে থাকতে পারে — অ্যাপের বাকি অংশ জানে না কোনটা চলছে:
+
+- **DATABASE_URL না থাকলে (ডিফল্ট):** JSON ফাইল, `data/` ফোল্ডারে (`users.json`, `links.json`, `folders.json`, `stats.json`, `activity.json`, `plan_requests.json`, `settings.json`, `studio_usage.json`)। এটাই আগের আচরণ — লোকাল PC-তে এভাবেই চলে।
+- **DATABASE_URL থাকলে:** Postgres (Neon ফ্রি প্রজেক্ট `tp-publication-qr-tools`, সিঙ্গাপুর, ডেটাবেজ `neondb`)। Railway-তে `DATABASE_URL` ভেরিয়েবলে Neon-এর **pooled** কানেকশন স্ট্রিং বসাতে হয় (পাসওয়ার্ডসহ পুরো স্ট্রিং — কখনো চ্যাটে বা কোডে লিখবে না, শুধু Railway Variables-এ বসাবে)। Neon হোস্টের জন্য SSL আপনাআপনি চালু হয়।
+
+Postgres মোডে কী হয়:
+- সার্ভার চালু হলে `CREATE TABLE IF NOT EXISTS` দিয়ে ৮টা টেবিল বানানো হয় (`users`, `links`, `folders`, `redirect_stats`, `activity`, `plan_requests`, `settings`, `studio_usage`) — টেবিল থাকলে আবার বানানোর চেষ্টা করে না। টাইমস্ট্যাম্প JSON-এর ISO স্ট্রিং হিসেবেই ফেরত আসে, তাই অ্যাপের কোনো কোড বদলাতে হয়নি।
+- সব `store.*` ফাংশনের নাম, আর্গুমেন্ট আর রিটার্ন একই থাকে — শুধু `src/store.js` ভেতরে ভেতরে Postgres ব্যবহার করে (`src/db.js` কানেকশন + স্কিমা, `src/pgStore.js` আসল কাজ)। স্ক্যানের হিসাব (`scans`, দৈনিক/মাসিক রিডাইরেক্ট) অ্যাটমিকভাবে বাড়ে — একসাথে অনেক স্ক্যান এলেও গোনা হারায় না।
+- হোস্ট বদলালেও ডেটা একই থাকে — ডেটা অ্যাপের সার্ভারের ভেতরে নেই, Neon-এ আছে। Railway-তে Volume লাগানো থাকলেও Postgres মোডে সেটা আর দরকার হয় না (তবে ক্ষতি নেই)।
+
+হোস্ট বদলের সময় ডেটা নেওয়া (`scripts/import-json-to-pg.js`):
+- পুরনো হোস্টের `data/*.json` ফাইলগুলো কপি করে নতুন জায়গায় `data/`-তে রাখো, `DATABASE_URL` সেট করে `node scripts/import-json-to-pg.js` চালাও। যেসব রেকর্ডের id ইতিমধ্যে Postgres-এ আছে সেগুলো বাদ যায় (দুবার চালালে দ্বিতীয়বার কিছু বদলায় না); Stats আর Studio usage-এর সংখ্যা বড়টা নেওয়া হয়। স্ক্রিপ্টটা শুধু সংখ্যা ছাপে — কানেকশন স্ট্রিং বা পাসওয়ার্ড কখনো ছাপে না।
 
 ## সীমাবদ্ধতা (v2)
 
-- লগইন সেশন মেমরিতে থাকে, সার্ভার রিস্টার্ট করলে লগইন আবার করতে হবে (লিংক আর অ্যাকাউন্ট JSON ফাইলে সেভ থাকে, হারাবে না)।
+- লগইন সেশন মেমরিতে থাকে, সার্ভার রিস্টার্ট করলে লগইন আবার করতে হবে (ইউজার/লিংক ডেটা Postgres-এ বা JSON ফাইলে সেভ থাকে, হারাবে না)।
 - Short link `localhost:3000`-এ চলে — ইন্টারনেটে সবাইকে দিতে হলে পরে ngrok বা হোস্টিং লাগবে।
 - কোনো পেমেন্ট সিস্টেম নেই — প্ল্যান বদলানো ডেমো হিসেবে কাজ করে।
 - Scans শুধু সংখ্যা — ইউজারদের জন্য কোনো অ্যানালিটিক্স পেজ নেই; অ্যাডমিন ড্যাশবোর্ডে শুধু অ্যাক্টিভিটি ফিড আছে।
