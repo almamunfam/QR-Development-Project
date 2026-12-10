@@ -33,7 +33,19 @@ app.use('/api/studio', require('./src/routes/studio'));
 app.use('/r', require('./src/routes/redirect'));
 app.get('/', (req, res) => res.sendFile(require('path').join(config.PUBLIC_DIR, 'index.html')));
 
+// Boot: load the store first (in Postgres mode this creates the schema
+// and loads every table into the cache — see src/store.js). A failed
+// Postgres init stops the server instead of silently writing to the
+// wrong place; in JSON mode init() is a no-op.
 // Optional admin bootstrap: if ADMIN_EMAIL + ADMIN_PASSWORD are set and
 // no admin exists yet, create that admin account on first run.
-require('./src/auth').bootstrapAdminFromEnv().catch(e => console.error('admin bootstrap error', e.message));
-app.listen(config.PORT, () => console.log(`TP Publication QR Tools v2 চলছে: http://localhost:${config.PORT}`));
+(async () => {
+  try {
+    await require('./src/store').init();
+  } catch (e) {
+    console.error('store init ব্যর্থ:', e.message);
+    process.exit(1);
+  }
+  require('./src/auth').bootstrapAdminFromEnv().catch(e => console.error('admin bootstrap error', e.message));
+  app.listen(config.PORT, () => console.log(`TP Publication QR Tools v2 চলছে: http://localhost:${config.PORT}`));
+})();
