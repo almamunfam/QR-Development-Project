@@ -18,6 +18,7 @@ async function api(path, opts={}){
 function openModal(id){$('#'+id).classList.remove('hidden');}
 function closeModal(id){$('#'+id).classList.add('hidden');}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-close]');if(b)closeModal(b.dataset.close);});
+document.addEventListener('click',e=>{const t=e.target.closest('.toggle-head');if(!t)return;const body=document.getElementById(t.dataset.toggleTarget);if(!body)return;const open=t.getAttribute('aria-expanded')==='true';t.setAttribute('aria-expanded',String(!open));body.classList.toggle('hidden',open);});
 
 // ---- Auth ----
 function setMode(m){mode=m;$('#tabLogin').classList.toggle('active',m==='login');$('#tabSignup').classList.toggle('active',m==='signup');$('#nameLabel').classList.toggle('hidden',m==='login');$('#authSubmit').textContent=m==='login'?'লগইন করুন':'অ্যাকাউন্ট বানান';}
@@ -193,7 +194,7 @@ function readCreateDesign(){
   const margin=Number($('#crBorder').value)||0;
   if(!Number.isInteger(margin)||margin<0||margin>50)return {error:'বর্ডার ০ থেকে ৫০ পিক্সেলের মধ্যে হতে হবে।'};
   if(2*margin>=size)return {error:'বর্ডার সাইজ QR সাইজের অর্ধেকের চেয়ে ছোট হতে হবে।'};
-  return {size,dark:$('#crDark').value,light:$('#crLight').value,border:margin>0,margin,ecc:$('#crEcc').value};
+  return {size,dark:$('#crDark').value,light:$('#crLight').value,border:margin>0,margin,ecc:'M'};
 }
 function syncCreateSizeWrap(){
   $('#crSizeCustomWrap').classList.toggle('hidden',$('#crSize').value!=='custom');
@@ -205,7 +206,6 @@ function applyCreateDesignToForm(d){
   $('#crDark').value=d.dark||'#000000';
   $('#crLight').value=d.light||'#ffffff';
   $('#crBorder').value=(d.margin!==undefined?d.margin:(d.border?4:0));
-  $('#crEcc').value=d.ecc||'M';
   syncCreateSizeWrap();
 }
 function loadCreateDesign(){
@@ -243,7 +243,7 @@ function updateCreatePreview(){
   img.src='/api/links/preview.png?'+q;
   img.classList.remove('hidden');
 }
-['crSize','crSizeCustom','crEcc','crDark','crLight','crBorder'].forEach(id=>{
+['crSize','crSizeCustom','crDark','crLight','crBorder'].forEach(id=>{
   const el=document.getElementById(id);
   if(el){el.addEventListener('input',()=>{syncCreateSizeWrap();saveCreateDesign();scheduleCreatePreview();});el.addEventListener('change',()=>{syncCreateSizeWrap();saveCreateDesign();scheduleCreatePreview();});}
 });
@@ -476,7 +476,7 @@ function readQrDesign(){
     if(!Number.isInteger(margin)||margin<0||margin>50)return {error:'বর্ডার ০ থেকে ৫০ পিক্সেলের মধ্যে হতে হবে।'};
     if(2*margin>=size)return {error:'বর্ডার সাইজ QR সাইজের অর্ধেকের চেয়ে ছোট হতে হবে।'};
   }else margin=Number($('#qrDesignMargin').value);
-  return {size,dark:$('#qrDesignDark').value,light:$('#qrDesignLight').value,border,margin,ecc:$('#qrDesignEcc').value};
+  return {size,dark:$('#qrDesignDark').value,light:$('#qrDesignLight').value,border,margin,ecc:'M'};
 }
 // Shows the custom number inputs only when "Custom…" is picked in a select.
 function syncQrDesignCustomWraps(){
@@ -492,7 +492,6 @@ function applyQrDesignToForm(d){
   $('#qrDesignBorder').checked=!!d.border;
   if(QR_MARGIN_PRESETS.includes(Number(d.margin))){$('#qrDesignMargin').value=String(d.margin);$('#qrDesignMarginCustom').value='';}
   else{$('#qrDesignMargin').value='custom';$('#qrDesignMarginCustom').value=Number(d.margin)||'';}
-  $('#qrDesignEcc').value=d.ecc;
   syncQrDesignCustomWraps();
 }
 function updateQrDesignPreview(){
@@ -529,7 +528,7 @@ function onQrDesignChange(){
   hideMsg($('#qrDesignMsg'));
   saveQrDesign(d);updateQrDesignPreview();
 }
-['qrDesignSize','qrDesignSizeCustom','qrDesignDark','qrDesignLight','qrDesignBorder','qrDesignMargin','qrDesignMarginCustom','qrDesignEcc'].forEach(id=>{
+['qrDesignSize','qrDesignSizeCustom','qrDesignDark','qrDesignLight','qrDesignBorder','qrDesignMargin','qrDesignMarginCustom'].forEach(id=>{
   $('#'+id).addEventListener('input',onQrDesignChange);
   $('#'+id).addEventListener('change',onQrDesignChange);
 });
