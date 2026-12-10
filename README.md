@@ -1,6 +1,6 @@
-# Dynamic QR Manager — QR Development Project (v2, modular)
+# TP Publication QR Tools — QR Development Project (v2, modular)
 
-লগইনসহ Dynamic QR ম্যানেজমেন্ট সিস্টেম। Favorite Web-এর Dynamic QR & Links-এর মতো — শুধু QR ম্যানেজমেন্ট অংশটুকু।
+লগইনসহ TP Publication QR Tools। Favorite Web-এর Dynamic QR & Links-এর মতো — শুধু QR ম্যানেজমেন্ট অংশটুকু।
 
 **মূল ধারণা:** একটাই QR, ডেস্টিনেশন বদলানো যায়। প্রতিটি QR একটি ছোট লিংকের (`/r/<alias>`) দিকে যায়। পরে ওই লিংকের আসল ঠিকানা বদলে দিলে QR আবার ছাপাতে হয় না। স্ক্যান করলে কাউন্ট বাড়ে।
 
@@ -15,7 +15,7 @@
 7. **ফোল্ডার** — ফোল্ডার টাইল (সংখ্যাসহ), "Find a folder..." ফিল্টার, Browse folders, Download folder (PNG ZIP / SVG ZIP), Rename, Delete, + New folder। Rename করলে সব জায়গায় নাম বদলায়, লিংকের short URL একই থাকে। Delete করলে ফোল্ডার আর তার লিংক ৩০ দিন Trash-এ থাকে, QR রিডাইরেক্ট থেমে যায়; Restore করলে একই URL-সহ ফিরে আসে।
 8. **সারি অ্যাকশন** — Copy (toast "Dynamic URL copied."), QR preview ডায়ালগ ("QR preview - {Label}", "Scan with any camera to test this link.", Copy dynamic link, Download PNG, Download SVG, View link, Close), Edit ডায়ালগ (alias বদলানো যায় — "The QR stays the same, but the link text changes.", লাইভ short-URL প্রিভিউ, Label, Destination, Folder, Save changes, Cancel, Move to Trash), Download QR PNG, Delete (Trash-এ যায়)।
 9. **Trash** — "Restore or permanently delete trashed links and folders." ৩০ দিনের মধ্যে Restore করা যায়, Restore করলে QR রিডাইরেক্টও ফিরে আসে। খালি থাকলে "Trash is empty." সিলেকশন বারে Restore, Delete permanently, Clear।
-10. **Bulk সিলেকশন বার** — সবসময় দেখা যায় (0 সিলেক্ট থাকলেও "0 item selected" লেখাসহ, বোতামগুলো নিষ্ক্রিয় থাকে; সিলেক্ট করলে শুধু সংখ্যা আর বোতামের অবস্থা বদলায়, বারটা হঠাৎ এসে লেআউট সরায় না): Move to folder, Delete, Clear, Export CSV, QR ZIP SVG, QR ZIP PNG, Download selected QR PNG। Move ডায়ালগ: "Moving a link changes where it is listed. The QR code stays the same." লিস্টের উপরে "Select all links" চেকবক্স আছে; Trash-এও একইভাবে "Select all links" আছে — এক ক্লিকে সব Trash আইটেম সিলেক্ট করে একসাথে চিরতরে মুছে ফেলা যায় (আংশিক সিলেকশনে চেকবক্স indeterminate দেখায়)। **QR ZIP PNG** চাপলে আগে QR ডিজাইন পপআপ আসে — সাইজ (512/1024/2048 px, অথবা Custom ৬৪–২০৪৮ px — যেমন 160 লিখলে QR হবে ঠিক 160x160), QR রং, ব্যাকগ্রাউন্ড রং, বর্ডার (চালু/বন্ধ + সাইজ 0/2/4 px, অথবা Custom ০–৫০ px), Error correction (L/M/Q/H) — লাইভ প্রিভিউসহ; শেষ পছন্দ (Custom মানসহ) মনে রাখা হয়। ভুল Custom মান দিলে বাংলা এরর দেখিয়ে ডাউনলোড আটকায়। QR ZIP SVG-তে পপআপ আসে না।
+10. **Bulk সিলেকশন বার** — সবসময় দেখা যায় (0 সিলেক্ট থাকলেও "0 item selected" লেখাসহ, বোতামগুলো নিষ্ক্রিয় থাকে; সিলেক্ট করলে শুধু সংখ্যা আর বোতামের অবস্থা বদলায়, বারটা হঠাৎ এসে লেআউট সরায় না): Move to folder, Delete, Clear, Export CSV, QR ZIP SVG, QR ZIP PNG, Download selected QR PNG। Move ডায়ালগ: "Moving a link changes where it is listed. The QR code stays the same." লিস্টের উপরে "Select all links" চেকবক্স আছে; Trash-এও একইভাবে "Select all links" আছে — এক ক্লিকে সব Trash আইটেম সিলেক্ট করে একসাথে চিরতরে মুছে ফেলা যায় (আংশিক সিলেকশনে চেকবক্স indeterminate দেখায়)। **QR ZIP PNG** চাপলে আগে QR ডিজাইন পপআপ আসে — সাইজ (512/1024/2048 px, অথবা Custom ৬৪–২০৪৮ px — যেমন 160 লিখলে QR হবে ঠিক 160x160), QR রং, ব্যাকগ্রাউন্ড রং, বর্ডার (চালু/বন্ধ + সাইজ 0/2/4 px, অথবা Custom ০–৫০ px), Error correction (L/M/Q/H) — লাইভ প্রিভিউসহ; শেষ পছন্দ (Custom মানসহ) মনে রাখা হয়। ভুল Custom মান দিলে বাংলা এরর দেখিয়ে ডাউনলোড আটকায়। QR ZIP SVG-তে পপআপ আসে না। **Download All ZIP PNG (n) / Download All ZIP SVG (n)** — সিলেক্ট না করলেও সব (Trash ছাড়া) লিংকের QR এক ZIP-এ নামে; n হলো মোট লিংকের সংখ্যা। দুটো বোতামই একই QR ডিজাইন পপআপ খোলে, পপআপের Download চাপলেই ZIP তৈরি হয়।
 11. **Scans** — শুধু Scans কলামে সংখ্যা। কোনো অ্যানালিটিক্স পেজ নেই (v2-তে ইচ্ছা করে বানানো হয়নি)।
 12. **Availability** — Available / Waiting for review। হেডারে "Account refreshed. Safe URLs are ready immediately." + Refresh বোতাম।
 13. **Your plan & access ডায়ালগ** — বর্তমান প্ল্যান, ব্যবহার "X / limit stored links (active + Trash)", প্ল্যান তুলনা টেবিল, QR VIP বক্স "৳2,000 for 30 days"। **নিজে প্ল্যান বদলানো যায় না** — ডায়ালগে শুধু "Request plan change" আছে: অনুরোধ পাঠালে সেটা অ্যাডমিন ড্যাশবোর্ডে Pending হিসেবে যাবে, অ্যাডমিন Approve করলেই প্ল্যান বদলাবে, Reject করলে আগের প্ল্যানই থাকবে। v2-তে কোনো পেমেন্ট নেই।
@@ -45,7 +45,7 @@ QR VIP হলো add-on, ৩০ দিনের জন্য ৳২,০০০ �
 
 - Node.js v24 + Express
 - স্টোরেজ: `data/` ফোল্ডারে JSON ফাইল (`users.json`, `links.json`, `folders.json`, `stats.json`) — কোনো ডাটাবেজ ইন্সটল লাগে না
-- `bcryptjs`, `express-session`, `qrcode`, `archiver` (QR ZIP), `multer` (CSV আপলোড)
+- `bcryptjs`, `express-session`, `qrcode`, `archiver` (QR ZIP), `multer` (CSV আপলোড), `jpeg-js` (PNG থেকে JPG বানানো — QR Studio-তে)
 - ফ্রন্টএন্ড: `public/`-এ সাধারণ HTML / CSS / JS, মোবাইল-বান্ধব, বাংলা লেবেল
 
 ## প্রজেক্টের গঠন (v2 — modular)
@@ -73,11 +73,16 @@ QR-Development-Project/
 │       ├── links.js       # /api/links/* (CRUD, সার্চ, পেজিনেশন, CSV এক্সপোর্ট)
 │       ├── folders.js     # /api/folders/*
 │       ├── bulk.js        # /api/links/bulk/* (paste + CSV upload)
-│       ├── qr.js          # /api/links/:id/qr.*, /api/qr-zip, /api/folders/:name/zip
+│       ├── qr.js          # /api/links/:id/qr.*, /api/qr-zip, /api/qr-zip/all, /api/folders/:name/zip
+│       ├── studio.js      # /api/studio/* (generate, bulk, zip, usage — স্ট্যাটিক QR)
 │       ├── redirect.js    # /r/:alias (স্ক্যান কাউন্ট + 302)
 │       └── plans.js       # /api/plans/* (তথ্য + প্ল্যান বদলানো)
 ├── public/
-│   ├── index.html         # লগইন + ৪ ট্যাবের ড্যাশবোর্ড + সব ডায়ালগ
+│   ├── index.html         # লগইন + Home + ড্যাশবোর্ড (My links/Trash/Create/Bulk) + সব ডায়ালগ
+│   ├── studio.html        # QR Studio — আলাদা পেজ (লগইন আবশ্যক)
+│   ├── studio.js          # QR Studio পেজের লজিক (single/bulk/CSV/ZIP)
+│   ├── csv.js             # শেয়ার্ড CSV হেল্পার (index + studio দুটো পেজেই)
+│   ├── theme.js           # শেয়ার্ড Website Theme হেল্পার (index + studio দুটো পেজেই)
 │   ├── style.css
 │   └── app.js
 ├── data/
@@ -107,7 +112,7 @@ QR-Development-Project/
    npm install
    npm start
    ```
-   দেখবেন: `Dynamic QR Manager v2 চলছে: http://localhost:3000`
+   দেখবেন: `TP Publication QR Tools v2 চলছে: http://localhost:3000`
 ৪. ব্রাউজারে যান: http://localhost:3000
 ৫. **নতুন অ্যাকাউন্ট** ট্যাবে সাইনআপ করুন (ইমেইল + পাসওয়ার্ড, কমপক্ষে ৬ অক্ষর)। নতুন অ্যাকাউন্ট Free প্ল্যানে শুরু হয়।
 ৬. Create ট্যাবে প্রথম লিংক বানান, যেমন লেবেল `অধ্যায় ১`, Destination `https://example.com/ch1`। Short link খুললে আসল ঠিকানায় যাবে, স্ক্যান ১ বাড়বে।
@@ -129,6 +134,18 @@ node scripts/create-admin.js mamun204696@gmail.com
 বিকল্প (সার্ভার চালুর সময়): `ADMIN_EMAIL` আর `ADMIN_PASSWORD` এনভায়রনমেন্ট ভেরিয়েবল সেট করে সার্ভার চালালে প্রথমবার কোনো অ্যাডমিন না থাকলে সেই অ্যাকাউন্ট তৈরি হবে। সাইনআপ ফর্ম দিয়ে অ্যাডমিন বানানো যায় না — সাইনআপ সবসময় সাধারণ ইউজার বানায়।
 
 **রোলের নিয়ম:** ইউজার শুধু তার রোল যা দেয়, তাই করতে পারে — Free রোলে Bulk, ফোল্ডার, Custom alias, SVG কিছুই নেই; সার্ভার প্রতিটা API কলে রোল চেক করে (403 দেয়), তাই ব্রাউজার থেকে সরাসরি API ডাকলেও রোলের বাইরে কিছু করা যায় না। অ্যাডমিনই শুধু ইউজারের রোল/প্ল্যান বদলাতে পারে।
+
+## QR Studio (সাধারণ QR বানানো — আলাদা পেজ)
+
+লগইন করা ইউজারদের জন্য আলাদা টুল — **আলাদা পেজ `studio.html`**, ড্যাশবোর্ডের ট্যাব নয়। Home ("আমাদের সার্ভিস") পেজের QR Studio কার্ড চাপলে ওই পেজ খোলে; লোগোতে ক্লিক করলে হোম পেজে (`/`) ফেরা যায়। Dynamic QR-এর সাথে Studio কখনো এক সেকশনে থাকে না — Studio-তে বানানো QR কোনো লিংক রেকর্ড বানায় না, `links.json` ছোঁয়ই না। শুধু **URL আর Text** টাইপের QR বানায় (WiFi/vCard/Email/Phone/SMS নেই)। এটা **স্ট্যাটিক QR** — কোনো শর্ট লিংক, ডেটাবেজ রেকর্ড, স্ক্যান হিসাব বা রিডাইরেক্ট নেই; ডেস্টিনেশন পরে বদলাতে চাইলে Dynamic QR Manager ব্যবহার করতে হবে।
+
+- **একটা QR** — URL বা Text, ঐচ্ছিক ফাইলের নাম, ডিজাইন (সাইজ, Error correction, QR রং, ব্যাকগ্রাউন্ড রং, বর্ডার) + প্রিসেট (Classic/Blue/Dark/Green), লাইভ প্রিভিউ। একবার Generate করলেই PNG + JPG + SVG একসাথে ফেরত আসে — পরে ডাউনলোড করলে আর গোনা হয় না।
+- **Bulk QR** — এক লাইনে একটা করে, সর্বোচ্চ ১০০টি; ফরম্যাট "শুধু URL/লেখা", "টাইটেল | URL" বা "টাইটেল URL"। প্রতিটা সফল QR দৈনিক লিমিটে গোনা হয়; লিমিট শেষ হলে বাকিগুলো `limitSkipped` হিসেবে জানানো হয়, আর ভুল সারি সারি নম্বরসহ দেখানো হয়।
+- **CSV Import** — `.csv` ফাইল (কলাম `title,url`, প্রথম সারি হেডার) সিলেক্ট করলে শুধু সারি গোনা হয় — QR বানানো হয় শুধু Generate চাপলে। UTF-8 / UTF-16 দুটোই চলে (Dynamic Bulk-এর মতোই)।
+- **ZIP ডাউনলোড (স্টাইল পপআপসহ)** — "Download All ZIP PNG/JPG/SVG" (পেজের সব QR) আর "Download Selected ZIP" (টিক দেওয়া QR) — দুটোতেই আগে QR স্টাইল পপআপ আসে: প্রিসেট, Custom সাইজ, QR/ব্যাকগ্রাউন্ড রং, বর্ডার, Error correction, ফরম্যাট (PNG/JPG/SVG), লাইভ প্রিভিউ; শেষ পছন্দ localStorage-এ মনে রাখা হয় (Dynamic পপআপের সাথে একই `qrDesign` কি)। "Download ZIP" চাপলেই ZIP তৈরি হয় — ZIP বানানো দৈনিক লিমিটে গোনা হয় না। ফাইলের নাম টাইটেল হুবহু যেমন লেখা। Manifest CSV-ও নামানো যায়।
+- **দৈনিক লিমিট:** Free প্ল্যানে দিনে **১০টি**, Premium (Digital Standard) আর VIP-তে **আনলিমিটেড**। লিমিটের সংখ্যাটা শুধু `src/plans.js`-এ থাকে (`studioDailyLimit()`, Free-র `dailyCap: 10` ব্যবহার করে)। লাইভ প্রিভিউ আর ZIP ডাউনলোড লিমিট কমায় না — শুধু আসল Generate/Bulk গোনা হয়।
+- **ডাউনলোড:** PNG আর JPG সবার জন্য; SVG পেতে Premium/VIP লাগে (আগের প্ল্যানের নিয়ম, `can(user,'svg')`) — Free-র জবাবে `svg: null` আসে। ফাইলের নাম টাইটেল হুবহু যেমন লেখা (শুধু Windows-এ অবৈধ অক্ষর বদলায়) — টাইটেল না দিলে `qr.png` / `qr.jpg` / `qr.svg`।
+- **আলাদা মডিউল:** `src/studio.js` (কনটেন্ট এনকোডিং + দৈনিক ব্যবহারের হিসাব, `data/studio_usage.json`-এ; PNG থেকে JPG বানানো + সব ফরম্যাট একসাথে রেন্ডার করা) আর `src/routes/studio.js` (`POST /api/studio/generate`, `POST /api/studio/bulk`, `POST /api/studio/zip`, `GET /api/studio/usage`) — `src/links.js` আর `src/qr.js` ছোঁয়া হয়নি।
 
 ## সীমাবদ্ধতা (v2)
 
