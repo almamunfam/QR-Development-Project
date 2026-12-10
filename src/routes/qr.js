@@ -133,6 +133,33 @@ router.post('/qr-zip', auth.requireAuth, async (req, res) => {
   }
   await archive.finalize();
 });
+// POST /api/qr-zip/all {format:'png'|'svg', ...design} — ZIP of ALL the
+// user's non-trash links (the My links bulk bar "Download All ZIP" buttons).
+// Same archiver + titleFileName + SVG plan gate as POST /qr-zip, and the
+// same QR design popup options (size/colour/border/ecc). No ids needed.
+router.post('/qr-zip/all', auth.requireAuth, async (req, res) => {
+  const user = auth.currentUser(req);
+  const format = String((req.body || {}).format || 'png').toLowerCase();
+  if (format !== 'svg' && format !== 'png') return res.status(400).json({ error: 'ফরম্যাট PNG বা SVG হতে হবে।' });
+  if (format === 'svg' && !can(user, 'svg')) return res.status(403).json({ error: cannotMsg('svg') });
+  const links = store.getLinks().filter(l => l.userId === req.session.userId && !l.trash);
+  if (!links.length) return res.status(400).json({ error: 'কোনো লিংক নেই।' });
+  const parsed = parseDesign(req.body || {});
+  if (parsed.error) return res.status(400).json({ error: parsed.error });
+  const design = parsed.design;
+  logActivity(user, 'qr_zip_download', `সব লিংকের QR ZIP ${format.toUpperCase()} ডাউনলোড: ${links.length}টি লিংক`);
+  res.setHeader('Content-Type', 'application/zip');
+  res.setHeader('Content-Disposition', downloadDisposition(`qr-all-${format}.zip`));
+  const archive = archiver('zip', { zlib: { level: 9 } });
+  archive.pipe(res);
+  const used = new Set();
+  for (const l of links) {
+    const url = shortUrl(req, l.alias);
+    if (format === 'svg') archive.append(await qr.svgString(url, design), { name: titleFileName(l.label, 'svg', used) });
+    else archive.append(await qr.pngBuffer(url, design), { name: titleFileName(l.label, 'png', used) });
+  }
+  await archive.finalize();
+});
 // GET /api/folders/:name/zip?format=png|svg — Download folder dropdown
 router.get('/folders/:name/zip', auth.requireAuth, async (req, res) => {
   const user = auth.currentUser(req);
@@ -155,3 +182,9 @@ router.get('/folders/:name/zip', auth.requireAuth, async (req, res) => {
   await archive.finalize();
 });
 module.exports = router;
+// Reused by the QR Studio route (same design validation + same file
+// naming rule + same download header) — behaviour of parseDesign /
+// titleFileName / downloadDisposition is unchanged.
+module.exports.parseDesign = parseDesign;
+module.exports.titleFileName = titleFileName;
+module.exports.downloadDisposition = downloadDisposition;
