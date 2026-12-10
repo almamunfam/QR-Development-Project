@@ -71,6 +71,13 @@
 
     <!-- ADMIN DASHBOARD (admins only — normal users never see this tab) -->
     <div id="view-admin" class="card view hidden">
+      <!-- Home back button (same pattern as the QR Studio page): the
+           Admin Dashboard had no way back — the logo goes to Overview,
+           but there was no visible back button. One button at the top
+           of this view covers all admin sections (Dashboard / Users /
+           Website Theme / Membership Requests / Activity), since they
+           all live inside this same view. -->
+      <a class="btn" href="/" style="margin-bottom:12px">← হোমে ফিরুন</a>
       <h2>Admin Dashboard</h2>
       <p class="muted small">অ্যাডমিন শুধু দেখতে পারে আর মেম্বারশিপ/অ্যাক্সেস রোল বদলাতে ও অ্যাকাউন্ট বন্ধ/চালু করতে পারে। ইউজারের লিংক, ফোল্ডার বা ডেটা এডিট/ডিলিট করার অপশন অ্যাডমিনের নেই — সেটা শুধু ইউজার নিজেই পারে।</p>
       <!-- Admin navigation: each item opens its own dedicated page/section -->
