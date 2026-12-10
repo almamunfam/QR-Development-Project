@@ -223,3 +223,29 @@ details summary{cursor:pointer;font-weight:600}
   .link-card{grid-template-columns:28px 96px 1fr}
   .qr-thumb{width:96px;height:96px}
 }
+
+/* ---- Boot loading state: shown until the session check resolves, so
+   logged-in users never see the login form flash on load/reload. ---- */
+.boot-view{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:60vh;padding:32px 12px}
+.spinner{width:36px;height:36px;border-radius:50%;border:3px solid var(--border-strong);border-top-color:var(--accent-bright);animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ---- Public home page (logged-out view) ---- */
+.public-hero{text-align:center;padding:28px 8px 8px}
+.hero-eyebrow{color:var(--accent-bright);font-weight:700;letter-spacing:.04em;margin:0 0 8px}
+.public-hero h1{font-family:var(--heading-font);font-size:30px;line-height:1.25;margin:0 0 10px}
+.hero-cta{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:16px 0 8px}
+.public-h2{margin:28px 0 6px}
+.tech-grid{display:grid;grid-template-columns:1fr;gap:12px}
+.tech-card{margin-bottom:0}
+.tech-card h3{margin-top:0}
+.soon-badge{display:inline-block;background:var(--amber);color:#451a03;font-size:12px;font-weight:700;border-radius:999px;padding:2px 8px;vertical-align:middle}
+.public-footer{text-align:center;margin-top:28px}
+.public-footer a{color:var(--link)}
+@media(min-width:640px){
+  .tech-grid{grid-template-columns:1fr 1fr}
+  .public-hero h1{font-size:34px}
+}
+@media(min-width:1024px){
+  .tech-grid{grid-template-columns:1fr 1fr 1fr}
+}
