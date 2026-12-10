@@ -96,3 +96,7 @@ router.post('/upload', auth.requireAuth, auth.requireEditor, upload.single('file
   res.json(bulkResponse(result));
 });
 module.exports = router;
+// Reused by the QR Studio CSV import (same BOM/UTF-16 decoding rules) —
+// the studio page parses CSVs client-side with the shared public/csv.js,
+// which mirrors this decoder; behaviour here is unchanged.
+module.exports.decodeCsvBuffer = decodeCsvBuffer;
