@@ -22,6 +22,9 @@ document.addEventListener('click',e=>{const t=e.target.closest('.toggle-head');i
 
 // ---- Auth ----
 function setMode(m){mode=m;$('#tabLogin').classList.toggle('active',m==='login');$('#tabSignup').classList.toggle('active',m==='signup');$('#nameLabel').classList.toggle('hidden',m==='login');$('#authSubmit').textContent=m==='login'?'লগইন করুন':'অ্যাকাউন্ট বানান';}
+// Public home page helpers: scroll to the login/signup card.
+function goLogin(){setMode('login');const c=$('#authCard');if(c)c.scrollIntoView({behavior:'smooth'});}
+function goSignup(){setMode('signup');const c=$('#authCard');if(c)c.scrollIntoView({behavior:'smooth'});}
 $('#tabLogin').onclick=()=>setMode('login');
 $('#tabSignup').onclick=()=>setMode('signup');
 $('#authForm').onsubmit=async e=>{
@@ -48,6 +51,7 @@ async function loadMe(){
   try{
     const d=await api('/api/auth/me');currentPlan=d.user.plan||'free';currentRole=d.user.role||'user';
     $('#userEmail').textContent=d.user.email+' ('+(currentPlan==='standard'?'Digital Standard':currentPlan==='vip'?'QR VIP':'Free')+')'+(currentRole==='admin'?' — Admin':'');
+    $('#bootView').classList.add('hidden');$('#guestBox').classList.add('hidden');
     $('#userBox').classList.remove('hidden');$('#authView').classList.add('hidden');$('#dashView').classList.remove('hidden');
     if(currentRole==='admin'){
       // Admin logs into the Admin Dashboard instead of the normal dashboard.
@@ -63,7 +67,7 @@ async function loadMe(){
     loadCreateDesign(); // last inline QR design (shared 'qrDesign' key)
     // Normal users land on Home (Our Services) after login.
     await showView('home');
-  }catch{$('#authView').classList.remove('hidden');$('#dashView').classList.add('hidden');}
+  }catch{$('#bootView').classList.add('hidden');$('#guestBox').classList.remove('hidden');$('#authView').classList.remove('hidden');$('#dashView').classList.add('hidden');}
 }
 
 // ---- Tabs ----
