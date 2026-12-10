@@ -190,13 +190,13 @@
       <div class="grid2" id="adminUserInfo"></div>
       <h3>মেম্বারশিপ ও অ্যাক্সেস কন্ট্রোল</h3>
       <div class="card" id="adminUserControls"></div>
-      <h3>এই ইউজার কী কী করতে পারে — লিমিট</h3>
-      <div class="table-wrap"><table>
+      <button class="toggle-head" data-toggle-target="adminUserLimitsWrap" aria-expanded="false"><span>এই ইউজার কী কী করতে পারে — লিমিট</span><span class="toggle-arrow">▼</span></button>
+      <div class="table-wrap toggle-body hidden" id="adminUserLimitsWrap"><table>
         <thead><tr><th>সুবিধা / লিমিট</th><th>এই ইউজারের জন্য</th></tr></thead>
         <tbody id="adminUserLimits"></tbody>
       </table></div>
-      <h3>মোট অ্যাক্টিভিটি</h3>
-      <div class="grid2" id="adminUserCounts"></div>
+      <button class="toggle-head" data-toggle-target="adminUserCounts" aria-expanded="false"><span>মোট অ্যাক্টিভিটি</span><span class="toggle-arrow">▼</span></button>
+      <div class="grid2 toggle-body hidden" id="adminUserCounts"></div>
       <h3>ইউজারের লিংক (read-only — এডিট/ডিলিট নেই)</h3>
       <div class="table-wrap"><table>
         <thead><tr><th>Label</th><th>Short link</th><th>Destination</th><th>Scans</th><th>Availability</th></tr></thead>
@@ -216,6 +216,7 @@
 
     <!-- CREATE -->
     <div id="view-create" class="card view hidden">
+      <a class="btn" href="/" style="margin-bottom:12px">← হোমে ফিরুন</a>
       <h2>Create your reusable QR</h2>
       <div id="formMsg" class="msg hidden"></div>
       <form id="createForm">
@@ -257,14 +258,6 @@
           <input type="number" id="crSizeCustom" min="64" max="2048" step="1" placeholder="যেমন 160">
           <span class="hint">৬৪–২০৪৮ px — যেমন 160 লিখলে QR হবে ঠিক 160x160</span>
         </label>
-        <label>Error correction
-          <select id="crEcc">
-            <option value="L">L — কম</option>
-            <option value="M" selected>M — মাঝারি</option>
-            <option value="Q">Q — বেশি</option>
-            <option value="H">H — সবচেয়ে বেশি</option>
-          </select>
-        </label>
         <label>QR রং <input type="color" id="crDark" value="#000000"></label>
         <label>ব্যাকগ্রাউন্ড রং <input type="color" id="crLight" value="#ffffff"></label>
         <label>বর্ডার (px) <input type="number" id="crBorder" min="0" max="50" step="1" value="4"></label>
@@ -290,6 +283,13 @@
         <label>Save in folder
           <select name="folder" id="bulkFolder"><option value="">Root - no folder</option></select>
         </label>
+        <h3>CSV Upload</h3>
+        <p class="muted small">Upload a .csv file with columns <code>title,destination,slug</code> (header row optional). Same rules as paste — একই Destination-এ আলাদা আলাদা Title থাকলেও সবগুলো বানানো হবে। ফাইল সিলেক্ট করলে শুধু Rows বক্সে সারিগুলো বসবে আর কয়টা সারি পাওয়া গেল দেখাবে — লিংক বানানো হবে শুধু Generate বা Create links চাপলে। QR ZIP-এ ফাইলের নাম হবে টাইটেল হুবহু যেমন লেখা (যেমন "Home Science t-1.png")।</p>
+        <div class="row">
+          <input type="file" id="csvFile" accept=".csv,text/csv">
+          <button class="btn btn-primary" type="button" id="csvUploadBtn">Generate</button>
+        </div>
+        <div id="csvResult" class="msg hidden"></div>
         <label>Rows * <textarea name="text" rows="7" placeholder="অধ্যায় ১,https://example.com/book,&#10;অধ্যায় ২,https://example.com/book,&#10;Chapter 3,https://example.com/book,chapter-3"></textarea></label>
         <div class="row">
           <button class="btn" type="button" id="sampleBtn">Sample CSV</button>
@@ -307,14 +307,6 @@
           <li><b>সীমা:</b> একবারে সর্বোচ্চ ১০০টি সারি। লিংকগুলো Available বা Waiting for review হিসেবে যোগ হয়।</li>
         </ul>
       </div>
-      <hr>
-      <h3>CSV Upload</h3>
-      <p class="muted small">Upload a .csv file with columns <code>title,destination,slug</code> (header row optional). Same rules as paste — একই Destination-এ আলাদা আলাদা Title থাকলেও সবগুলো বানানো হবে। ফাইল সিলেক্ট করলে শুধু Rows বক্সে সারিগুলো বসবে আর কয়টা সারি পাওয়া গেল দেখাবে — লিংক বানানো হবে শুধু Generate বা Create links চাপলে। QR ZIP-এ ফাইলের নাম হবে টাইটেল হুবহু যেমন লেখা (যেমন "Home Science t-1.png")।</p>
-      <div class="row">
-        <input type="file" id="csvFile" accept=".csv,text/csv">
-        <button class="btn btn-primary" type="button" id="csvUploadBtn">Generate</button>
-      </div>
-      <div id="csvResult" class="msg hidden"></div>
     </div>
 
     <!-- MY LINKS -->
@@ -504,14 +496,6 @@
   <label id="qrDesignMarginCustomWrap" class="hidden">Custom বর্ডার (px)
     <input type="number" id="qrDesignMarginCustom" min="0" max="50" step="1" placeholder="যেমন 1 বা 4">
     <span class="hint">০–৫০ px — QR-এর চারপাশের সাদা ফ্রেমের পুরুত্ব</span>
-  </label>
-  <label>Error correction
-    <select id="qrDesignEcc">
-      <option value="L">L — কম</option>
-      <option value="M">M — মাঝারি</option>
-      <option value="Q">Q — বেশি</option>
-      <option value="H">H — সবচেয়ে বেশি</option>
-    </select>
   </label>
   <div class="row">
     <button class="btn btn-ghost" type="button" data-close="qrDesignModal">Cancel</button>
