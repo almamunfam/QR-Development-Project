@@ -8,6 +8,7 @@ const auth = require('../auth');
 const { planOf, can, cannotMsg } = require('../plans');
 const { logActivity } = require('../activity');
 const { shortUrl } = require('../links');
+const { isValidUrl } = require('../validate');
 const qr = require('../qr');
 
 function myLink(req, id) {
@@ -45,7 +46,7 @@ function parseDesign(src) {
   const design = { size: 512, dark: '#000000', light: '#FFFFFF', borderPx: null, ecc: 'M' };
   if (s.size !== undefined && s.size !== '') {
     const n = Number(s.size);
-    if (!Number.isInteger(n) || n < 64 || n > 2048) return { error: 'QR সাইজ ৬৪ থেকে ২০৪৮ পিক্সেলের মধ্যে হতে হবে।' };
+    if (!Number.isInteger(n) || n < 64 || n > 2048) return { error: 'QR সাইজ ৬৪ থেকে ২০৪৮ পিক্সেলের মধ্যে হতে হবে। যেমন 160 লিখলে QR হবে 160x160।' };
     design.size = n;
   }
   const hex = /^#[0-9a-fA-F]{6}$/;
@@ -73,18 +74,65 @@ function parseDesign(src) {
   }
   return { design };
 }
+// Default QR design for a link with no saved design — i.e. created
+// before the Create view had an inline design section: 1024 px, black
+// on white, 4 px border, error correction M.
+const DEFAULT_LINK_DESIGN = { size: 1024, dark: '#000000', light: '#FFFFFF', borderPx: 4, ecc: 'M' };
+const DESIGN_PARAM_FIELDS = ['size', 'dark', 'light', 'margin', 'borderPx', 'ecc'];
+function hasDesignParams(src) {
+  const s = src || {};
+  return DESIGN_PARAM_FIELDS.some(k => s[k] !== undefined && s[k] !== '');
+}
+// Effective design for a single-link PNG/SVG download (and the QR modal):
+// 1. explicit design params in the request win — the QR design popup's
+//    live preview and the My links thumbnails (?size=160) send these;
+// 2. otherwise the design saved with the link when it was created
+//    (inline design section on the Create view);
+// 3. otherwise DEFAULT_LINK_DESIGN (old links with no saved design).
+// Returns {design} or {error} (Bengali 400 message). ZIP downloads do
+// NOT use this — they always carry an explicit design from the popup.
+function resolveLinkDesign(req, link) {
+  if (hasDesignParams(req.query)) return parseDesign(req.query);
+  if (link && link.design) {
+    const parsed = parseDesign(link.design);
+    if (!parsed.error) return parsed;
+    // A stored design that no longer validates: fall through to the
+    // defaults rather than failing a download for an existing link.
+  }
+  return { design: { ...DEFAULT_LINK_DESIGN } };
+}
 // Content-Disposition that keeps the exact title (incl. Bengali / spaces):
 // plain filename as an ASCII-safe fallback + RFC 5987 filename* (UTF-8).
 function downloadDisposition(name) {
   const fallback = name.replace(/[^\x20-\x7E]/g, '_').replace(/["\\]/g, '_');
   return `attachment; filename="${fallback}"; filename*=UTF-8''${encodeURIComponent(name)}`;
 }
+// GET /api/links/preview.png?url=<destination>&size=...&dark=...&light=...&margin=...&ecc=...
+// Live design preview for the Create view. Renders the DESTINATION url
+// (no short link exists yet) with the chosen design. Creates nothing,
+// consumes no quota and logs no activity — a pure render. The final QR
+// encodes the short link, so its module pattern may differ slightly;
+// size, colours and border are exact.
+router.get('/links/preview.png', auth.requireAuth, async (req, res) => {
+  const url = String(req.query.url || '').trim();
+  if (!url || !isValidUrl(url)) return res.status(400).json({ error: 'সঠিক Destination URL দিন (http:// বা https:// দিয়ে শুরু)।' });
+  const parsed = parseDesign(req.query);
+  if (parsed.error) return res.status(400).json({ error: parsed.error });
+  try {
+    const buf = await qr.pngBuffer(url, parsed.design);
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(buf);
+  } catch { res.status(500).json({ error: 'QR বানানো যায়নি।' }); }
+});
 router.get('/links/:id/qr.png', auth.requireAuth, async (req, res) => {
   const user = auth.currentUser(req);
   const link = myLink(req, req.params.id);
   if (!link) return res.status(404).json({ error: 'লিংক পাওয়া যায়নি।' });
-  // Optional design query params (used by the QR design popup live preview).
-  const parsed = parseDesign(req.query);
+  // No design popup for single downloads: the design saved with the
+  // link at creation time is used (or the defaults for old links).
+  // Explicit design query params still win (popup preview, thumbnails).
+  const parsed = resolveLinkDesign(req, link);
   if (parsed.error) return res.status(400).json({ error: parsed.error });
   try {
     const buf = await qr.pngBuffer(shortUrl(req, link.alias), parsed.design);
@@ -99,9 +147,12 @@ router.get('/links/:id/qr.svg', auth.requireAuth, async (req, res) => {
   if (!can(user, 'svg')) return res.status(403).json({ error: cannotMsg('svg') });
   const link = myLink(req, req.params.id);
   if (!link) return res.status(404).json({ error: 'লিংক পাওয়া যায়নি।' });
+  // Same saved-design resolution as PNG — no popup for single downloads.
+  const parsed = resolveLinkDesign(req, link);
+  if (parsed.error) return res.status(400).json({ error: parsed.error });
   try {
     logActivity(user, 'qr_download', `QR SVG ডাউনলোড: ${link.label}`);
-    const svg = await qr.svgString(shortUrl(req, link.alias));
+    const svg = await qr.svgString(shortUrl(req, link.alias), parsed.design);
     res.setHeader('Content-Type', 'image/svg+xml');
     res.setHeader('Content-Disposition', downloadDisposition(titleFileName(link.label, 'svg')));
     res.send(svg);
@@ -188,3 +239,5 @@ module.exports = router;
 module.exports.parseDesign = parseDesign;
 module.exports.titleFileName = titleFileName;
 module.exports.downloadDisposition = downloadDisposition;
+module.exports.resolveLinkDesign = resolveLinkDesign;
+module.exports.DEFAULT_LINK_DESIGN = DEFAULT_LINK_DESIGN;
