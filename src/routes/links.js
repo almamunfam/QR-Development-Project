@@ -11,6 +11,7 @@ const { forbidAdminTouchingOthers } = require('../admin');
 const { PAGE_SIZE } = require('../config');
 const { isValidUrl, availabilityFor } = require('../validate');
 const { aliasForLabel, isValidAlias, shortUrl, withShort, csvEscape } = require('../links');
+const { parseDesign } = require('./qr');
 
 function mine(req) { return store.getLinks().filter(l => l.userId === req.session.userId); }
 
@@ -35,7 +36,7 @@ router.get('/', auth.requireAuth, (req, res) => {
 router.post('/', auth.requireAuth, auth.requireEditor, (req, res) => {
   const user = auth.currentUser(req);
   const plan = planOf(user);
-  const { label, destination, alias, folder } = req.body || {};
+  const { label, destination, alias, folder, design } = req.body || {};
   if (!label || !String(label).trim()) return res.status(400).json({ error: 'লেবেল দিন।' });
   if (!destination || !isValidUrl(String(destination).trim())) return res.status(400).json({ error: 'সঠিক Destination URL দিন (http:// বা https:// দিয়ে শুরু)।' });
   if (folder && !plan.folders) return res.status(403).json({ error: 'তোমার Free প্ল্যানে ফোল্ডার নেই। Digital Standard নিলে ফোল্ডার পাবে।' });
@@ -54,6 +55,17 @@ router.post('/', auth.requireAuth, auth.requireEditor, (req, res) => {
   // The alias is exactly the title's slug — no -2/-3 suffix is ever added.
   // If it is already taken, reject instead of creating a numbered copy.
   if (links.some(l => l.alias === a)) return res.status(400).json({ error: 'এই নামের লিংক আগে থেকেই আছে' });
+  // Inline QR design from the Create view (optional): validated by the
+  // same parseDesign the download endpoints use, then saved with the
+  // link in canonical shape {size, dark, light, borderPx, ecc} — later
+  // PNG/SVG downloads use it directly, with no popup. Bulk links carry
+  // no design and fall back to the defaults at download time.
+  let linkDesign;
+  if (design !== undefined && design !== null) {
+    const parsed = parseDesign(design);
+    if (parsed.error) return res.status(400).json({ error: parsed.error });
+    linkDesign = parsed.design;
+  }
   const link = {
     id: crypto.randomUUID(), userId: user.id,
     label: String(label).trim(), destination: String(destination).trim(),
@@ -61,6 +73,7 @@ router.post('/', auth.requireAuth, auth.requireEditor, (req, res) => {
     scans: 0, trash: false, availability: availabilityFor(destination),
     createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
   };
+  if (linkDesign) link.design = linkDesign;
   links.push(link); store.saveLinks(links);
   logActivity(user, 'link_create', `লিংক বানানো হয়েছে: ${link.label} (${link.alias})`);
   res.status(201).json({ link: withShort(req, link) });
