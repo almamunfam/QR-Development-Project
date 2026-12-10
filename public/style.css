@@ -72,6 +72,7 @@ input[type="file"]{padding:10px}
 .btn-primary{background:var(--btn-bg);color:var(--btn-color);border-color:var(--btn-bg)}
 .btn-primary:hover{filter:brightness(1.12);color:var(--btn-color)}
 .btn-ghost{background:transparent}
+.adminUserBackBtn{margin-bottom:12px}
 .btn-danger{color:var(--danger);border-color:rgba(239,68,68,.5)}
 .btn-danger:hover{background:var(--danger-soft);color:var(--danger)}
 .btn:disabled{opacity:.55;cursor:not-allowed}
