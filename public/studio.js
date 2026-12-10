@@ -88,7 +88,7 @@ function stDesign(){
     size=Number($('#stSizeCustom').value);
     if(!Number.isInteger(size)||size<64||size>2048)return {error:ST_SIZE_ERROR};
   }else size=Number($('#stSize').value);
-  return {size,dark:$('#stDark').value,light:$('#stLight').value,borderPx:Number($('#stBorder').value)||0,ecc:$('#stEcc').value};
+  return {size,dark:$('#stDark').value,light:$('#stLight').value,borderPx:Number($('#stBorder').value)||0,ecc:'M'};
 }
 function stSyncSizeWrap(){
   $('#stSizeCustomWrap').classList.toggle('hidden',$('#stSize').value!=='custom');
@@ -101,7 +101,6 @@ function stApplyDesignToPage(d){
   $('#stDark').value=d.dark||'#000000';
   $('#stLight').value=d.light||'#ffffff';
   $('#stBorder').value=(d.margin!==undefined?d.margin:(d.border||4));
-  $('#stEcc').value=d.ecc||'M';
   stSyncSizeWrap();
 }
 function stSaveDesign(d){
@@ -125,7 +124,7 @@ $$('.st-preset').forEach(b=>b.onclick=()=>{
   stSchedulePreview();
   toast('প্রিসেট লাগানো হয়েছে: '+b.textContent);
 });
-['stSize','stSizeCustom','stEcc','stDark','stLight','stBorder'].forEach(id=>{
+['stSize','stSizeCustom','stDark','stLight','stBorder'].forEach(id=>{
   const el=document.getElementById(id);
   if(el){el.addEventListener('input',()=>{stSyncSizeWrap();stSavePageDesign();stSchedulePreview();});el.addEventListener('change',()=>{stSyncSizeWrap();stSavePageDesign();stSchedulePreview();});}
 });
@@ -342,7 +341,7 @@ function stZipReadDesign(){
     if(!Number.isInteger(margin)||margin<0||margin>50)return {error:'বর্ডার ০ থেকে ৫০ পিক্সেলের মধ্যে হতে হবে।'};
     if(2*margin>=size)return {error:'বর্ডার সাইজ QR সাইজের অর্ধেকের চেয়ে ছোট হতে হবে।'};
   }else margin=Number($('#stZipMargin').value);
-  return {size,dark:$('#stZipDark').value,light:$('#stZipLight').value,border,margin,ecc:$('#stZipEcc').value};
+  return {size,dark:$('#stZipDark').value,light:$('#stZipLight').value,border,margin,ecc:'M'};
 }
 function stZipSyncWraps(){
   $('#stZipSizeCustomWrap').classList.toggle('hidden',$('#stZipSize').value!=='custom');
@@ -359,7 +358,6 @@ function stZipApplyDesign(d){
   const margins=[0,2,4];
   if(margins.includes(Number(d.margin))){$('#stZipMargin').value=String(d.margin);$('#stZipMarginCustom').value='';}
   else{$('#stZipMargin').value='custom';$('#stZipMarginCustom').value=Number(d.margin)||'';}
-  $('#stZipEcc').value=d.ecc||'M';
   stZipSyncWraps();
 }
 function stZipSchedulePreview(){
@@ -385,7 +383,7 @@ function stZipOnChange(){
   stSaveDesign({size:d.size,dark:d.dark,light:d.light,border:d.border,margin:d.margin,ecc:d.ecc});
   stZipSchedulePreview();
 }
-['stZipSize','stZipSizeCustom','stZipDark','stZipLight','stZipBorder','stZipMargin','stZipMarginCustom','stZipEcc','stZipFormat'].forEach(id=>{
+['stZipSize','stZipSizeCustom','stZipDark','stZipLight','stZipBorder','stZipMargin','stZipMarginCustom','stZipFormat'].forEach(id=>{
   const el=document.getElementById(id);
   if(el){el.addEventListener('input',stZipOnChange);el.addEventListener('change',stZipOnChange);}
 });
