@@ -223,6 +223,50 @@
         </label>
         <button class="btn btn-primary" type="submit">Create link &amp; QR</button>
       </form>
+      <!-- QR ডিজাইন — inline, QR Studio-র মতো: লিংক বানানোর সময়ই
+           ডিজাইন ঠিক করা যায়; এই ডিজাইন লিংকের সাথে সেভ হয়, তাই পরে
+           PNG/SVG ডাউনলোডে আর কোনো ডিজাইন পপআপ লাগে না। ZIP ডাউনলোডে
+           আলাদা ডিজাইন পপআপ আছে (সেটা যেমন ছিল তেমনই থাকবে)। পছন্দগুলো
+           'qrDesign' কী-তে localStorage-এ থাকে — ZIP পপআপ আর Studio-র
+           সাথে শেয়ার করা। -->
+      <h3>QR ডিজাইন</h3>
+      <p class="muted small">লিংক বানানোর সময়ই QR-এর ডিজাইন ঠিক করুন — এই ডিজাইন লিংকের সাথে সেভ হবে।</p>
+      <div class="row" style="justify-content:flex-start">
+        <button class="btn cr-preset" type="button" data-preset="classic">Classic</button>
+        <button class="btn cr-preset" type="button" data-preset="blue">Blue</button>
+        <button class="btn cr-preset" type="button" data-preset="dark">Dark</button>
+        <button class="btn cr-preset" type="button" data-preset="green">Green</button>
+      </div>
+      <div class="grid2">
+        <label>QR সাইজ
+          <select id="crSize">
+            <option value="512">512 px</option>
+            <option value="1024" selected>1024 px</option>
+            <option value="2048">2048 px</option>
+            <option value="custom">Custom…</option>
+          </select>
+        </label>
+        <label id="crSizeCustomWrap" class="hidden">Custom সাইজ (px)
+          <input type="number" id="crSizeCustom" min="64" max="2048" step="1" placeholder="যেমন 160">
+          <span class="hint">৬৪–২০৪৮ px — যেমন 160 লিখলে QR হবে ঠিক 160x160</span>
+        </label>
+        <label>Error correction
+          <select id="crEcc">
+            <option value="L">L — কম</option>
+            <option value="M" selected>M — মাঝারি</option>
+            <option value="Q">Q — বেশি</option>
+            <option value="H">H — সবচেয়ে বেশি</option>
+          </select>
+        </label>
+        <label>QR রং <input type="color" id="crDark" value="#000000"></label>
+        <label>ব্যাকগ্রাউন্ড রং <input type="color" id="crLight" value="#ffffff"></label>
+        <label>বর্ডার (px) <input type="number" id="crBorder" min="0" max="50" step="1" value="4"></label>
+      </div>
+      <div id="createDesignMsg" class="msg hidden"></div>
+      <div class="studio-preview">
+        <img id="crPreviewImg" class="hidden" alt="QR প্রিভিউ">
+        <p class="muted small">লাইভ প্রিভিউ — Destination URL আর ডিজাইন বদলালেই QR বদলে যাবে। প্রিভিউ দেখলে কিছু বানানো হয় না।</p>
+      </div>
       <details class="how">
         <summary>How dynamic links work</summary>
         <p>Print once and update the destination later. Your QR uses a stable link. Safe URLs are ready automatically; Manual approval mode sends every URL to review. Redirects follow Free, Digital Standard or QR VIP allowances. Adult, malicious and disguised shortener URLs are not allowed.</p>
