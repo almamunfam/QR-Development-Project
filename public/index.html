@@ -9,6 +9,9 @@
 <body>
 <header class="topbar">
   <button class="brand" id="brandHomeBtn" type="button" title="ড্যাশবোর্ডে ফিরুন">📱 TP Publication QR Tools</button>
+  <div id="guestBox">
+    <button class="btn btn-primary" type="button" onclick="goLogin()">লগইন</button>
+  </div>
   <div id="userBox" class="hidden">
     <span id="userEmail"></span>
     <button id="planBtn" class="btn btn-ghost">Your plan &amp; access</button>
@@ -17,20 +20,87 @@
 </header>
 
 <main class="container">
-  <section id="authView" class="card auth-card">
-    <h1>একটাই QR, ডেস্টিনেশন বদলানো যায়</h1>
-    <p class="muted">QR ছাপানোর পরেও লিংকের আসল ঠিকানা বদলাতে পারবেন। স্ক্যান কতবার হয়েছে, তাও দেখা যাবে।</p>
-    <div class="tabs">
-      <button id="tabLogin" class="tab active">লগইন</button>
-      <button id="tabSignup" class="tab">নতুন অ্যাকাউন্ট</button>
+  <!-- Boot loading state — shown until the session check resolves, so
+       logged-in users never see the login form flash on load/reload. -->
+  <div id="bootView" class="boot-view">
+    <div class="spinner"></div>
+    <p class="muted">লোড হচ্ছে…</p>
+    <noscript><p>এই সাইট ব্যবহার করতে JavaScript চালু করুন।</p></noscript>
+  </div>
+
+  <!-- PUBLIC HOME PAGE — shown when logged out (replaces the bare login
+       form as the first screen). The login/signup form lives in the
+       #authCard section below; the tool cards scroll to it. -->
+  <section id="authView" class="hidden">
+    <div class="public-hero">
+      <p class="hero-eyebrow">TP Publication QR Tools</p>
+      <h1>একটাই QR, ডেস্টিনেশন বদলানো যায়</h1>
+      <p class="muted">QR ছাপানোর পরেও লিংকের আসল ঠিকানা বদলাতে পারবেন। স্ক্যান কতবার হয়েছে, তাও দেখা যাবে। লগইন করে শুরু করুন — Free-তে দিনে ১০টি QR।</p>
+      <div class="hero-cta">
+        <button class="btn btn-primary" type="button" onclick="goLogin()">লগইন করুন</button>
+        <button class="btn" type="button" onclick="goSignup()">নতুন অ্যাকাউন্ট বানান</button>
+      </div>
     </div>
-    <div id="authMsg" class="msg hidden"></div>
-    <form id="authForm">
-      <label id="nameLabel" class="hidden">নাম <input name="name" type="text" placeholder="আপনার নাম"></label>
-      <label>ইমেইল <input name="email" type="email" required placeholder="you@example.com"></label>
-      <label>পাসওয়ার্ড <input name="password" type="password" required minlength="6" placeholder="কমপক্ষে ৬ অক্ষর"></label>
-      <button class="btn btn-primary" type="submit" id="authSubmit">লগইন করুন</button>
-    </form>
+
+    <h2 class="public-h2">আমাদের QR টুল</h2>
+    <p class="muted">যেটা দরকার, সেটা বেছে নিন — লগইন করলেই ব্যবহার করা যাবে।</p>
+    <div class="service-cards">
+      <div class="card service-card">
+        <h3>📱 Dynamic QR Manager</h3>
+        <p class="muted">ডাইনামিক QR ও শর্ট লিংক বানান — ছাপানোর পরেও ডেস্টিনেশন বদলানো যায়, আর কতবার স্ক্যান হয়েছে তাও দেখা যায়।</p>
+        <button class="btn btn-primary" type="button" onclick="goLogin()">লগইন করে ব্যবহার করুন</button>
+      </div>
+      <div class="card service-card">
+        <h3>✨ QR Studio</h3>
+        <p class="muted">সাধারণ (স্ট্যাটিক) QR বানান — URL বা লেখা থেকে, নিজের রং-সাইজ-বর্ডার দিয়ে। Free-তে দিনে ১০টি, Premium/VIP-এ আনলিমিটেড।</p>
+        <button class="btn btn-primary" type="button" onclick="goLogin()">লগইন করে ব্যবহার করুন</button>
+      </div>
+    </div>
+
+    <h2 class="public-h2">Tech Services — আমাদের আরও সেবা</h2>
+    <p class="muted">QR টুলের পাশাপাশি Tech Services থেকে আরও সেবা নিতে পারেন।</p>
+    <div class="tech-grid">
+      <div class="card tech-card">
+        <h3>🌐 ওয়েবসাইট তৈরি ও কাস্টমাইজ</h3>
+        <p class="muted">আপনার ব্যবসা বা প্রতিষ্ঠানের জন্য ওয়েবসাইট বানানো ও সাজানো।</p>
+      </div>
+      <div class="card tech-card">
+        <h3>📘 Facebook Page অটোমেশন</h3>
+        <p class="muted">মেসেঞ্জার অটো রিপ্লাই ও Facebook পেজ অটোমেশন সেটআপ।</p>
+      </div>
+      <div class="card tech-card">
+        <h3>🎬 ভিডিও এডিটিং</h3>
+        <p class="muted">মোশন, প্রমোশনাল, অ্যাড ক্যাম্পেইন ও স্টোরিটেলিং ভিডিও এডিট।</p>
+      </div>
+      <div class="card tech-card">
+        <h3>🤖 AI অ্যাকাউন্ট সেটআপ</h3>
+        <p class="muted">ChatGPT, Claude ও Muse অ্যাকাউন্ট তৈরি, সমস্যা সমাধান ও সেটআপ।</p>
+      </div>
+      <div class="card tech-card">
+        <h3>🔌 টেক অ্যাক্সেসরিজ <span class="soon-badge">শীঘ্রই আসছে</span></h3>
+        <p class="muted">প্রয়োজনীয় টেক অ্যাক্সেসরিজ — খুব শীঘ্রই পাওয়া যাবে।</p>
+      </div>
+    </div>
+    <div class="hero-cta">
+      <a class="btn btn-primary" href="https://www.facebook.com/people/Tech-Services/61596762885333/" target="_blank" rel="noopener">Facebook-এ মেসেজ করুন</a>
+    </div>
+
+    <section id="authCard" class="card auth-card">
+      <h2 class="public-h2">লগইন / নতুন অ্যাকাউন্ট</h2>
+      <div class="tabs">
+        <button id="tabLogin" class="tab active">লগইন</button>
+        <button id="tabSignup" class="tab">নতুন অ্যাকাউন্ট</button>
+      </div>
+      <div id="authMsg" class="msg hidden"></div>
+      <form id="authForm">
+        <label id="nameLabel" class="hidden">নাম <input name="name" type="text" placeholder="আপনার নাম"></label>
+        <label>ইমেইল <input name="email" type="email" required placeholder="you@example.com"></label>
+        <label>পাসওয়ার্ড <input name="password" type="password" required minlength="6" placeholder="কমপক্ষে ৬ অক্ষর"></label>
+        <button class="btn btn-primary" type="submit" id="authSubmit">লগইন করুন</button>
+      </form>
+    </section>
+
+    <p class="public-footer muted small">TP Publication QR Tools • Tech Services — <a href="https://www.facebook.com/people/Tech-Services/61596762885333/" target="_blank" rel="noopener">Facebook Page</a></p>
   </section>
 
   <section id="dashView" class="hidden">
