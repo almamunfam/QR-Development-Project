@@ -113,14 +113,6 @@
         <input type="number" id="stSizeCustom" min="64" max="2048" step="1" placeholder="যেমন 160">
         <span class="hint">৬৪–২০৪৮ px — যেমন 160 লিখলে QR হবে ঠিক 160x160</span>
       </label>
-      <label>Error correction
-        <select id="stEcc">
-          <option value="L">L — কম</option>
-          <option value="M" selected>M — মাঝারি</option>
-          <option value="Q">Q — বেশি</option>
-          <option value="H">H — সবচেয়ে বেশি</option>
-        </select>
-      </label>
       <label>QR রং <input type="color" id="stDark" value="#000000"></label>
       <label>ব্যাকগ্রাউন্ড রং <input type="color" id="stLight" value="#ffffff"></label>
       <label>বর্ডার (px) <input type="number" id="stBorder" min="0" max="50" step="1" value="4"></label>
@@ -197,14 +189,6 @@
   <label id="stZipMarginCustomWrap" class="hidden">Custom বর্ডার (px)
     <input type="number" id="stZipMarginCustom" min="0" max="50" step="1" placeholder="যেমন 1 বা 4">
     <span class="hint">০–৫০ px — QR-এর চারপাশের সাদা ফ্রেমের পুরুত্ব</span>
-  </label>
-  <label>Error correction
-    <select id="stZipEcc">
-      <option value="L">L — কম</option>
-      <option value="M">M — মাঝারি</option>
-      <option value="Q">Q — বেশি</option>
-      <option value="H">H — সবচেয়ে বেশি</option>
-    </select>
   </label>
   <div class="row">
     <button class="btn btn-ghost" type="button" data-close="stZipModal">Cancel</button>
