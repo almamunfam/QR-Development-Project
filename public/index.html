@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dynamic QR Manager — QR Development Project</title>
+<title>TP Publication QR Tools — QR Development Project</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="topbar">
-  <div class="brand">📱 Dynamic QR Manager</div>
+  <button class="brand" id="brandHomeBtn" type="button" title="ড্যাশবোর্ডে ফিরুন">📱 TP Publication QR Tools</button>
   <div id="userBox" class="hidden">
     <span id="userEmail"></span>
     <button id="planBtn" class="btn btn-ghost">Your plan &amp; access</button>
@@ -40,11 +40,33 @@
     </div>
 
     <div class="tabs main-tabs">
-      <button class="tab active" data-view="my">My links</button>
+      <button class="tab active" data-view="home">Home</button>
+      <button class="tab" data-view="my">My links</button>
       <button class="tab" data-view="trash">Trash</button>
       <button class="tab" data-view="create">Create QR &amp; link</button>
       <button class="tab" data-view="bulk">Bulk create</button>
       <button class="tab hidden" data-view="admin" id="adminTab">Admin</button>
+    </div>
+
+    <!-- HOME — Our Services: the landing page after login (normal users).
+         Exactly 2 tool cards: Dynamic QR Manager and QR Studio. -->
+    <div id="view-home" class="card view">
+      <h2>আমাদের সার্ভিস</h2>
+      <p class="muted">TP Publication QR Tools-এর দুটো টুল — যেটা দরকার, সেটা বেছে নিন।</p>
+      <div class="service-cards">
+        <div class="card service-card">
+          <h3>📱 Dynamic QR Manager</h3>
+          <p class="muted">ডাইনামিক QR ও শর্ট লিংক বানান — ছাপানোর পরেও ডেস্টিনেশন বদলানো যায়, আর কতবার স্ক্যান হয়েছে তাও দেখা যায়।</p>
+          <button class="btn btn-primary" type="button" onclick="showView('my')">My links-এ যান</button>
+        </div>
+        <div class="card service-card">
+          <h3>✨ QR Studio</h3>
+          <p class="muted">সাধারণ (স্ট্যাটিক) QR বানান — URL বা লেখা থেকে, নিজের রং-সাইজ-বর্ডার দিয়ে। Free-তে দিনে ১০টি, Premium/VIP-এ আনলিমিটেড।</p>
+          <!-- Separate page (studio.html), not a tab/view: Studio never
+               shares a section with Dynamic QR. -->
+          <button class="btn btn-primary" type="button" onclick="location.href='studio.html'">QR Studio খুলুন</button>
+        </div>
+      </div>
     </div>
 
     <!-- ADMIN DASHBOARD (admins only — normal users never see this tab) -->
@@ -84,7 +106,7 @@
         <p class="muted small">এখানে যা বদলাবেন, Save চাপলেই পুরো ওয়েবসাইটে — সব ইউজারের সব পেজে — সেটাই দেখাবে। ডিফল্ট থিম হলো এখনকার ডার্ক + টিল রং।</p>
         <div id="themeMsg" class="msg hidden"></div>
         <div class="theme-preview" id="themePreview">
-          <h2 id="themePreviewHeading">নমুনা হেডিং — Dynamic QR Manager</h2>
+          <h2 id="themePreviewHeading">নমুনা হেডিং — TP Publication QR Tools</h2>
           <p id="themePreviewPara">এটা একটা নমুনা প্যারাগ্রাফ। এখানে আপনার বেছে নেওয়া ফন্ট, সাইজ আর রং কেমন দেখাবে, সেটা সরাসরি দেখা যাবে। একটাই QR, ডেস্টিনেশন বদলানো যায়।</p>
           <button class="btn btn-primary" id="themePreviewBtn" type="button">নমুনা বাটন</button>
         </div>
@@ -155,7 +177,7 @@
          Opened from "View activity" / a user row. Read-only on user data:
          the admin changes only membership / access role / status here. -->
     <div id="view-admin-user" class="card view hidden">
-      <button class="btn" id="adminUserBackBtn">← ড্যাশবোর্ডে ফিরুন</button>
+      <button class="btn adminUserBackBtn" id="adminUserBackBtn">← ইউজার লিস্টে ফিরুন</button>
       <h2 id="adminUserTitle">ইউজার কন্ট্রোল</h2>
       <div id="adminUserMsg" class="msg hidden"></div>
       <div class="grid2" id="adminUserInfo"></div>
@@ -177,6 +199,12 @@
       <div id="adminUserRequests"></div>
       <h3>ইউজার যা যা করেছে (নতুন থেকে পুরনো)</h3>
       <div id="adminUserActivity"></div>
+      <!-- Bottom back button: the user page is long — after scrolling down
+           to the links/activity at the bottom there was no way back without
+           scrolling all the way up. This button goes to the same place. -->
+      <div class="row" style="margin-top:16px">
+        <button class="btn adminUserBackBtn">← ইউজার লিস্টে ফিরুন</button>
+      </div>
     </div>
 
     <!-- CREATE -->
@@ -239,7 +267,7 @@
     </div>
 
     <!-- MY LINKS -->
-    <div id="view-my" class="card view">
+    <div id="view-my" class="card view hidden">
       <div class="toolbar">
         <h2 id="myHeading">My links</h2>
         <div class="tools">
@@ -273,6 +301,14 @@
         <button class="btn" id="zipSvgBtn">QR ZIP SVG</button>
         <button class="btn" id="zipPngBtn">QR ZIP PNG</button>
         <button class="btn" id="dlSelPngBtn">Download selected QR PNG</button>
+      </div>
+      <!-- Download All ZIP: every non-trash link, not just the selected
+           ones. PNG opens the QR design popup (same as selected ZIP);
+           SVG downloads directly (no popup, like selected SVG ZIP).
+           Disabled when there are no links at all. -->
+      <div class="row" style="justify-content:flex-start;margin-top:0">
+        <button class="btn" id="dlAllZipPngBtn" type="button">Download All ZIP PNG</button>
+        <button class="btn" id="dlAllZipSvgBtn" type="button">Download All ZIP SVG</button>
       </div>
       <div id="listMsg" class="msg hidden"></div>
       <div class="selectall-row"><label><input type="checkbox" id="selectAllTop"> Select all links</label></div>
@@ -491,6 +527,8 @@
 </div></div>
 
 <div id="toast" class="toast hidden"></div>
+<script src="csv.js"></script>
+<script src="theme.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
