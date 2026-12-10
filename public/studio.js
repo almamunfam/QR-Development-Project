@@ -77,15 +77,32 @@ const ST_PRESETS={
   green:{size:1024,dark:'#064e3b',light:'#ecfdf5',border:4,ecc:'M'},
 };
 const QR_DESIGN_KEY='qrDesign'; // SAME key as the Dynamic popup (app.js)
+const ST_SIZE_ERROR='QR সাইজ ৬৪ থেকে ২০৪৮ পিক্সেলের মধ্যে হতে হবে। যেমন 160 লিখলে QR হবে 160x160।';
+// Main design section: Custom size works exactly like the ZIP popup —
+// a "Custom…" option in #stSize plus a 64–2048 number input. Returns
+// {error} (same message as the ZIP popup) when Custom is invalid, so a
+// bad size blocks the generate instead of silently falling back to 1024.
 function stDesign(){
-  return {size:Number($('#stSize').value),dark:$('#stDark').value,light:$('#stLight').value,borderPx:Number($('#stBorder').value)||0,ecc:$('#stEcc').value};
+  let size;
+  if($('#stSize').value==='custom'){
+    size=Number($('#stSizeCustom').value);
+    if(!Number.isInteger(size)||size<64||size>2048)return {error:ST_SIZE_ERROR};
+  }else size=Number($('#stSize').value);
+  return {size,dark:$('#stDark').value,light:$('#stLight').value,borderPx:Number($('#stBorder').value)||0,ecc:$('#stEcc').value};
+}
+function stSyncSizeWrap(){
+  $('#stSizeCustomWrap').classList.toggle('hidden',$('#stSize').value!=='custom');
 }
 function stApplyDesignToPage(d){
-  $('#stSize').value=String(d.size||1024);
+  const size=Number(d.size)||1024;
+  const sizes=[512,1024,2048];
+  if(sizes.includes(size)){$('#stSize').value=String(size);$('#stSizeCustom').value='';}
+  else{$('#stSize').value='custom';$('#stSizeCustom').value=size;}
   $('#stDark').value=d.dark||'#000000';
   $('#stLight').value=d.light||'#ffffff';
   $('#stBorder').value=(d.margin!==undefined?d.margin:(d.border||4));
   $('#stEcc').value=d.ecc||'M';
+  stSyncSizeWrap();
 }
 function stSaveDesign(d){
   try{localStorage.setItem(QR_DESIGN_KEY,JSON.stringify(d));}catch{}
@@ -98,6 +115,7 @@ function stLoadDesign(){
 }
 function stSavePageDesign(){
   const d=stDesign();
+  if(d.error)return; // invalid Custom size is never saved
   stSaveDesign({size:d.size,dark:d.dark,light:d.light,border:d.borderPx>0,margin:d.borderPx,ecc:d.ecc});
 }
 $$('.st-preset').forEach(b=>b.onclick=()=>{
@@ -107,9 +125,9 @@ $$('.st-preset').forEach(b=>b.onclick=()=>{
   stSchedulePreview();
   toast('প্রিসেট লাগানো হয়েছে: '+b.textContent);
 });
-['stSize','stEcc','stDark','stLight','stBorder'].forEach(id=>{
+['stSize','stSizeCustom','stEcc','stDark','stLight','stBorder'].forEach(id=>{
   const el=document.getElementById(id);
-  if(el)el.addEventListener('input',()=>{stSavePageDesign();stSchedulePreview();});
+  if(el){el.addEventListener('input',()=>{stSyncSizeWrap();stSavePageDesign();stSchedulePreview();});el.addEventListener('change',()=>{stSyncSizeWrap();stSavePageDesign();stSchedulePreview();});}
 });
 
 // ---- Tabs: Single / Bulk / CSV ----
@@ -142,8 +160,10 @@ function stSchedulePreview(){
 async function stPreview(){
   const content=stContentValue();
   if(!content.trim())return;
+  const design=stDesign();
+  if(design.error)return; // preview errors stay silent — Generate shows the real error
   try{
-    const d=await api('/api/studio/generate',{method:'POST',body:JSON.stringify({type:stType,content,title:$('#stTitle').value,design:stDesign(),preview:true})});
+    const d=await api('/api/studio/generate',{method:'POST',body:JSON.stringify({type:stType,content,title:$('#stTitle').value,design,preview:true})});
     $('#stPreviewImg').src=d.png;
     $('#stPreviewImg').classList.remove('hidden');
   }catch{/* preview errors stay silent — Generate shows the real error */}
@@ -162,8 +182,10 @@ function stAddResult(r){
 $('#stGenerateBtn').onclick=async()=>{
   const content=stContentValue();
   if(!content.trim())return showMsg($('#studioMsg'),stType==='url'?'URL লিখুন।':'লেখা লিখুন।','error');
+  const design=stDesign();
+  if(design.error)return showMsg($('#studioMsg'),design.error,'error');
   try{
-    const d=await api('/api/studio/generate',{method:'POST',body:JSON.stringify({type:stType,content,title:$('#stTitle').value,design:stDesign(),preview:false})});
+    const d=await api('/api/studio/generate',{method:'POST',body:JSON.stringify({type:stType,content,title:$('#stTitle').value,design,preview:false})});
     applyUsage({used:d.used,limit:d.limit,remaining:d.remaining});
     stAddResult({type:stType,content,title:$('#stTitle').value,filename:d.filename,png:d.png,jpg:d.jpg,svg:d.svg});
     $('#stPreviewImg').src=d.png;
@@ -248,8 +270,10 @@ $('#stBulkClearBtn').onclick=()=>{$('#stBulkText').value='';stUpdateBulkCount();
 $('#stBulkGenerateBtn').onclick=async()=>{
   const items=stParseBulkLines();
   if(!items.length)return showMsg($('#studioMsg'),'কমপক্ষে এক লাইন লিখুন।','error');
+  const design=stDesign();
+  if(design.error)return showMsg($('#studioMsg'),design.error,'error');
   try{
-    const d=await api('/api/studio/bulk',{method:'POST',body:JSON.stringify({items,design:stDesign()})});
+    const d=await api('/api/studio/bulk',{method:'POST',body:JSON.stringify({items,design})});
     applyUsage({used:d.used,limit:d.limit,remaining:d.remaining});
     d.results.forEach(r=>stAddResult({type:r.type,content:items[r.index].content,title:r.title,filename:r.filename,png:r.png,jpg:r.jpg,svg:r.svg}));
     let html=`<b>${d.created}টি QR বানানো হয়েছে।</b>`;
@@ -283,8 +307,10 @@ $('#stCsvSampleBtn').onclick=()=>{
 };
 $('#stCsvGenerateBtn').onclick=async()=>{
   if(!stCsvItems.length)return showMsg($('#stCsvCount'),'একটা .csv ফাইল সিলেক্ট করুন।','error');
+  const design=stDesign();
+  if(design.error)return showMsg($('#stCsvCount'),design.error,'error');
   try{
-    const d=await api('/api/studio/bulk',{method:'POST',body:JSON.stringify({items:stCsvItems,design:stDesign()})});
+    const d=await api('/api/studio/bulk',{method:'POST',body:JSON.stringify({items:stCsvItems,design})});
     applyUsage({used:d.used,limit:d.limit,remaining:d.remaining});
     d.results.forEach(r=>stAddResult({type:r.type,content:stCsvItems[r.index].content,title:r.title,filename:r.filename,png:r.png,jpg:r.jpg,svg:r.svg}));
     let html=`<b>${d.created}টি QR বানানো হয়েছে।</b>`;
