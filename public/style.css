@@ -43,6 +43,11 @@ code{background:var(--surface-3);padding:1px 6px;border-radius:6px;font-size:.9e
 /* ---- top bar ---- */
 .topbar{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;padding:12px 16px;background:#0b0d10;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:5}
 .brand{font-weight:800;font-size:18px}
+/* The logo is a home button: clicking it goes back to the dashboard
+   (Admin Dashboard for admins, My links for normal users). Keep it
+   looking like plain brand text, not a button. */
+button.brand{cursor:pointer;background:none;border:0;color:inherit;padding:0;text-align:left}
+button.brand:hover{opacity:.85}
 #userBox{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 #userEmail{color:var(--muted);font-size:14px;word-break:break-all}
 .container{max-width:1120px;margin:0 auto;padding:16px 12px 60px;width:100%}
@@ -160,8 +165,27 @@ details summary{cursor:pointer;font-weight:600}
 .theme-swatch{width:40px;height:40px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}
 .theme-swatch.active{border-color:var(--text);box-shadow:0 0 0 2px var(--accent)}
 
+/* ================= Home (Our Services) + QR Studio ================= */
+.service-cards{display:grid;grid-template-columns:1fr;gap:12px}
+.service-card{margin-bottom:0}
+.service-card h3{margin-top:0}
+.service-card .btn{margin-top:8px}
+.studio-preview{text-align:center;margin:16px 0}
+.studio-preview img{max-width:320px;width:100%;height:auto;display:block;margin:0 auto;border-radius:10px;background:#fff;padding:8px}
+
+/* ---- QR Studio page: results grid + cards ---- */
+.studio-results{display:grid;grid-template-columns:1fr;gap:12px;margin-top:14px}
+.studio-card{display:grid;grid-template-columns:24px 72px 1fr;gap:10px;align-items:start;background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius);padding:12px}
+.studio-card img{width:72px;height:72px;border-radius:8px;background:#fff;padding:2px;object-fit:contain}
+.studio-card .st-sel{margin-top:6px}
+.studio-card-title{font-weight:700;font-size:15px;overflow-wrap:break-word}
+.studio-card-main{min-width:0}
+
 /* ================= breakpoints ================= */
 @media(min-width:640px){
+  .service-cards{grid-template-columns:1fr 1fr}
+  .studio-results{grid-template-columns:1fr 1fr}
+  .studio-card img{width:88px;height:88px}
   .container{padding:20px 16px 60px}
   .card{padding:20px}
   .grid2{grid-template-columns:1fr 1fr}
