@@ -1,29 +1,28 @@
 // src/studio.js — QR Studio (static QR only): content encoding + daily usage
 // + rendering all formats at once.
 // Static QR: no short link, no link record, no scan tracking, no redirect.
-// Usage lives in its own file data/studio_usage.json —
-// { "YYYY-MM-DD": { userId: n } } — deliberately NOT in src/store.js, so
-// Studio usage stays isolated from the dynamic-link store.
+// Usage lives in the store (src/store.js getStudioUsage/saveStudioUsage,
+// shape { "YYYY-MM-DD": { userId: n } }) — in JSON mode that is the same
+// data/studio_usage.json file as before, in Postgres mode it is the
+// studio_usage table, so daily counts survive a host move too.
 // src/links.js and src/qr.js are never touched by Studio.
-const fs = require('fs');
-const path = require('path');
-const { DATA_DIR } = require('./config');
+const store = require('./store');
 const { PNG } = require('pngjs');
 const jpeg = require('jpeg-js');
 const qr = require('./qr');
-const FILE = path.join(DATA_DIR, 'studio_usage.json');
 
 function todayKey(d) {
   const t = d || new Date();
   return t.toISOString().slice(0, 10);
 }
 function load() {
-  try {
-    if (!fs.existsSync(FILE)) { fs.writeFileSync(FILE, JSON.stringify({}, null, 2)); return {}; }
-    return JSON.parse(fs.readFileSync(FILE, 'utf8'));
-  } catch (e) { console.error('studio usage load error', e.message); return {}; }
+  try { return store.getStudioUsage() || {}; }
+  catch (e) { console.error('studio usage load error', e.message); return {}; }
 }
-function save(data) { fs.writeFileSync(FILE, JSON.stringify(data, null, 2)); }
+function save(data) {
+  try { store.saveStudioUsage(data); }
+  catch (e) { console.error('studio usage save error', e.message); }
+}
 function usedToday(userId, dateKey) {
   const data = load();
   const day = data[dateKey || todayKey()] || {};
