@@ -1,7 +1,7 @@
-// Dynamic QR Manager v2 — frontend (tabs, folders, trash, bulk, CSV import, plans)
+// TP Publication QR Tools v2 — frontend (tabs, folders, trash, bulk, CSV import, plans)
 const $ = s => document.querySelector(s);
 const $$ = s => document.querySelectorAll(s);
-let mode = 'login', view = 'my', inTrashView = false;
+let mode = 'login', view = 'home', inTrashView = false;
 let currentLinks = [], trashLinks = [], folders = [], selected = new Set(), trashSelected = new Set();
 let page = 1, totalPages = 1, totalLinks = 0, currentFolder = '', currentPlan = 'free';
 
@@ -31,6 +31,15 @@ $('#authForm').onsubmit=async e=>{
   catch(err){showMsg($('#authMsg'),err.message,'error');}
 };
 $('#logoutBtn').onclick=async()=>{await fetch('/api/auth/logout',{method:'POST'});location.reload();};
+// Logo = home button: clicking "TP Publication QR Tools" in the top bar goes
+// back to the dashboard — Admin Dashboard (Overview) for admins, the Home /
+// Our Services page for normal users. Does nothing on the login screen
+// (no dashboard yet).
+$('#brandHomeBtn').onclick=async()=>{
+  if($('#dashView').classList.contains('hidden'))return;
+  if(currentRole==='admin'){adminSection='overview';await loadAdmin();await showView('admin');}
+  else await showView('home');
+};
 $('#refreshBtn').onclick=async()=>{await loadFolders();await loadLinks();await loadTrash();toast('Account refreshed. Safe URLs are ready immediately.');};
 
 let currentRole='user';
@@ -50,6 +59,8 @@ async function loadMe(){
     }
     $('#adminTab').classList.add('hidden');
     await loadFolders();await loadLinks();await loadTrash();
+    // Normal users land on Home (Our Services) after login.
+    await showView('home');
   }catch{$('#authView').classList.remove('hidden');$('#dashView').classList.add('hidden');}
 }
 
@@ -57,7 +68,7 @@ async function loadMe(){
 function showView(v){
   $$('.main-tabs .tab').forEach(x=>x.classList.toggle('active',x.dataset.view===v));
   view=v;
-  ['my','trash','create','bulk','admin','admin-user'].forEach(x=>$('#view-'+x).classList.toggle('hidden',x!==v));
+  ['home','my','trash','create','bulk','admin','admin-user'].forEach(x=>$('#view-'+x).classList.toggle('hidden',x!==v));
   if(v==='my')return loadLinks();
   if(v==='trash')return loadTrash();
   if(v==='admin')return loadAdmin();
@@ -183,22 +194,6 @@ $('#bulkForm').onsubmit=async e=>{
     if(!(await goToMyLinksWithNewLinks(d.links, summaryHtml))){await loadFolders();await loadLinks();}
   }catch(err){showMsg($('#bulkMsg'),err.message,'error');}
 };
-// CSV file select ONLY reads the file — it never creates any link.
-// It decodes the file (UTF-8 / UTF-16, like the server does), fills the
-// Rows box with its text and shows how many rows were found. Links are
-// created ONLY when Create links / Generate is clicked.
-function decodeCsvBytes(buf){
-  const b=new Uint8Array(buf);
-  if(b[0]===0xFF&&b[1]===0xFE)return new TextDecoder('utf-16le').decode(buf.slice(2));
-  if(b[0]===0xFE&&b[1]===0xFF)return new TextDecoder('utf-16be').decode(buf.slice(2));
-  if(b[0]===0xEF&&b[1]===0xBB&&b[2]===0xBF)return new TextDecoder('utf-8').decode(buf.slice(3));
-  return new TextDecoder('utf-8').decode(buf);
-}
-function countCsvRows(text){
-  const lines=text.split(/\r?\n/).map(l=>l.trim()).filter(l=>l);
-  if(lines.length&&/^(title|label)([,\t|]|$)/i.test(lines[0]))lines.shift();
-  return lines.length;
-}
 $('#csvFile').onchange=async()=>{
   const file=$('#csvFile').files[0];
   if(!file)return;
@@ -237,6 +232,14 @@ async function loadLinks(){
   currentLinks=d.links;totalLinks=d.total;totalPages=d.pages;page=d.page;
   $('#myHeading').textContent=`My links ${d.total}`;
   $('#pageInfo').textContent=`Page ${d.page} of ${d.pages}`;
+  // "Download All ZIP" counts every non-trash link, not the filtered
+  // list above — fetch the unfiltered total only when a search/folder
+  // filter is active (otherwise d.total already is that number).
+  let allTotal=d.total;
+  if($('#searchInput').value||currentFolder){
+    try{const a=await api('/api/links?trash=0&page=1');allTotal=a.total;}catch{allTotal=d.total;}
+  }
+  updateAllZipButtons(allTotal);
   $('#emptyMsg').classList.toggle('hidden',d.links.length>0);
   $('#linksBody').innerHTML=d.links.map(l=>rowHtml(l,false)).join('');
   updateSelBar();
@@ -310,6 +313,17 @@ function updateSelBar(){
   tb.querySelectorAll('button').forEach(b=>{b.disabled=trashSelected.size===0;});
   syncSelectAll();
 }
+// "Download All ZIP" buttons (outside the selection bar — they download
+// every non-trash link, so they never depend on the selection). The SVG
+// button stays disabled for Free users (PNG-only plan rule; the server
+// enforces it too). n is the unfiltered non-trash link count.
+let allLinksTotal=0;
+function updateAllZipButtons(n){
+  allLinksTotal=n;
+  const png=$('#dlAllZipPngBtn'), svg=$('#dlAllZipSvgBtn');
+  if(png){png.textContent=`Download All ZIP PNG (${n})`;png.disabled=n===0;}
+  if(svg){svg.textContent=`Download All ZIP SVG (${n})`;svg.disabled=n===0||currentPlan==='free';svg.title=currentPlan==='free'?'Free প্ল্যানে শুধু PNG — SVG পেতে Premium লাগবে':'';}
+}
 $('#searchBtn').onclick=()=>{page=1;loadLinks();};
 $('#searchInput').onkeydown=e=>{if(e.key==='Enter'){page=1;loadLinks();}};
 $('#prevPage').onclick=()=>{if(page>1){page--;loadLinks();}};
@@ -327,8 +341,19 @@ async function zipSel(fmt, design){
   if(!r.ok){const d=await r.json().catch(()=>({}));throw new Error(d.error||'ZIP হয়নি।');}
   const blob=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`qr-${fmt}.zip`;a.click();
 }
+// ZIP of ALL non-trash links (POST /api/qr-zip/all) — the My links
+// "Download All ZIP" buttons. Same design options as the selected ZIP.
+async function zipAll(fmt, design){
+  const r=await fetch('/api/qr-zip/all',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({format:fmt,...(design||{})})});
+  if(!r.ok){const d=await r.json().catch(()=>({}));throw new Error(d.error||'ZIP হয়নি।');}
+  const blob=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`qr-all-${fmt}.zip`;a.click();
+}
 $('#zipSvgBtn').onclick=async()=>{try{await zipSel('svg');}catch(err){alert(err.message);}};
 $('#zipPngBtn').onclick=()=>openQrDesign();
+// Download All ZIP buttons open the SAME QR design popup as the selected
+// ZIP (PNG and SVG both — the popup's Download uses the chosen format).
+$('#dlAllZipPngBtn').onclick=()=>openQrDesign('all','png');
+$('#dlAllZipSvgBtn').onclick=()=>openQrDesign('all','svg');
 
 // ---- QR design popup (bulk bar "QR ZIP PNG") ----
 // Last chosen design is remembered in localStorage (including custom
@@ -383,16 +408,27 @@ function applyQrDesignToForm(d){
   syncQrDesignCustomWraps();
 }
 function updateQrDesignPreview(){
-  const id=[...selected][0];if(!id)return;
+  // Preview QR: first selected link, or first link at all in "all" mode.
+  const id=qrDesignMode==='all'?(currentLinks[0]&&currentLinks[0].id):[...selected][0];if(!id)return;
   const d=readQrDesign();
   if(d.error){showMsg($('#qrDesignMsg'),d.error,'error');return;}
   hideMsg($('#qrDesignMsg'));
   const q=new URLSearchParams({size:String(d.size),dark:d.dark,light:d.light,margin:String(d.margin),ecc:d.ecc});
   $('#qrDesignPreview').src='/api/links/'+id+'/qr.png?'+q;
 }
-function openQrDesign(){
-  if(!selected.size)return alert('আগে একটা লিংক সিলেক্ট করুন।');
-  $('#qrDesignCount').textContent=selected.size+'টি লিংকের QR ZIP PNG ডাউনলোড হবে।';
+// The design popup serves two scopes: 'selected' (the ticked links) and
+// 'all' (every non-trash link). `format` is 'png' or 'svg' — the popup's
+// Download button uses it. Defaults keep the old selected-PNG behaviour.
+let qrDesignMode='selected', qrDesignFormat='png';
+function openQrDesign(mode, format){
+  qrDesignMode=mode||'selected';qrDesignFormat=format||'png';
+  if(qrDesignMode==='all'){
+    if(!allLinksTotal)return alert('কোনো লিংক নেই।');
+    $('#qrDesignCount').textContent=`সব ${allLinksTotal}টি লিংকের QR ZIP ${qrDesignFormat.toUpperCase()} ডাউনলোড হবে।`;
+  }else{
+    if(!selected.size)return alert('আগে একটা লিংক সিলেক্ট করুন।');
+    $('#qrDesignCount').textContent=selected.size+'টি লিংকের QR ZIP '+qrDesignFormat.toUpperCase()+' ডাউনলোড হবে।';
+  }
   hideMsg($('#qrDesignMsg'));
   applyQrDesignToForm(loadQrDesign());
   updateQrDesignPreview();
@@ -413,8 +449,10 @@ $('#qrDesignDownload').onclick=async()=>{
   const d=readQrDesign();
   if(d.error)return showMsg($('#qrDesignMsg'),d.error,'error');
   saveQrDesign(d);
+  const design={size:d.size,dark:d.dark,light:d.light,margin:d.margin,ecc:d.ecc};
   try{
-    await zipSel('png',{size:d.size,dark:d.dark,light:d.light,margin:d.margin,ecc:d.ecc});
+    if(qrDesignMode==='all')await zipAll(qrDesignFormat,design);
+    else await zipSel(qrDesignFormat,design);
     closeModal('qrDesignModal');toast('QR ZIP ডাউনলোড হচ্ছে।');
   }catch(err){showMsg($('#qrDesignMsg'),err.message,'error');}
 };
@@ -476,44 +514,6 @@ $('#editForm').onsubmit=async e=>{
 // Defaults below match the current dark-teal look, so nothing changes
 // visually until the admin saves a new theme.
 let themeFonts = [];
-let currentTheme = null;
-const THEME_DEFAULTS = { accentColor:'#14b8a6', backgroundColor:'#0f1115', cardColor:'#1a1d23', textColor:'#f1f3f5', mutedColor:'#9aa3af', headingFontFamily:'system', headingFontSize:22, headingFontWeight:700, headingFontStyle:'normal', bodyFontFamily:'system', bodyFontSize:15, bodyLineHeight:1.5, buttonBackgroundColor:'#2dd4bf', buttonTextColor:'#062a26', buttonFontSize:14, buttonFontFamily:'system', buttonBorderRadius:10 };
-const THEME_FONT_STACKS = { system:'system-ui,-apple-system,"Segoe UI",sans-serif', arial:'Arial,Helvetica,sans-serif', verdana:'Verdana,Geneva,sans-serif', georgia:'Georgia,"Times New Roman",serif', times:'"Times New Roman",Times,serif', courier:'"Courier New",Courier,monospace', tahoma:'Tahoma,Geneva,sans-serif' };
-const THEME_FONT_LABELS = { system:'System (ডিফল্ট)', arial:'Arial', verdana:'Verdana', georgia:'Georgia (serif)', times:'Times New Roman (serif)', courier:'Courier New (monospace)', tahoma:'Tahoma' };
-function applyTheme(s){
-  if(!s) return;
-  const r=document.documentElement.style;
-  const stack=k=>THEME_FONT_STACKS[k]||THEME_FONT_STACKS.system;
-  r.setProperty('--accent', s.accentColor);
-  r.setProperty('--accent-bright', s.accentColor);
-  r.setProperty('--accent-dark', s.accentColor);
-  r.setProperty('--link', s.accentColor);
-  r.setProperty('--bg', s.backgroundColor);
-  r.setProperty('--surface', s.cardColor);
-  r.setProperty('--surface-2', s.cardColor);
-  r.setProperty('--text', s.textColor);
-  r.setProperty('--muted', s.mutedColor);
-  r.setProperty('--heading-font', stack(s.headingFontFamily));
-  r.setProperty('--heading-size', s.headingFontSize+'px');
-  r.setProperty('--heading-weight', String(s.headingFontWeight));
-  r.setProperty('--heading-style', s.headingFontStyle);
-  r.setProperty('--body-font', stack(s.bodyFontFamily));
-  r.setProperty('--body-size', s.bodyFontSize+'px');
-  r.setProperty('--body-line-height', String(s.bodyLineHeight));
-  r.setProperty('--btn-bg', s.buttonBackgroundColor);
-  r.setProperty('--btn-color', s.buttonTextColor);
-  r.setProperty('--btn-font', stack(s.buttonFontFamily));
-  r.setProperty('--btn-size', s.buttonFontSize+'px');
-  r.setProperty('--btn-radius', s.buttonBorderRadius+'px');
-  currentTheme = s;
-}
-async function loadThemeSettings(){
-  try{
-    const d=await api('/api/settings');
-    if(d.fonts && d.fonts.length) themeFonts=d.fonts;
-    applyTheme(d.settings);
-  }catch{ applyTheme(THEME_DEFAULTS); }
-}
 function fillThemeFontSelects(){
   const list=(themeFonts && themeFonts.length)?themeFonts:Object.keys(THEME_FONT_STACKS).map(k=>({key:k,label:THEME_FONT_LABELS[k]}));
   ['#themeHeadingFont','#themeBodyFont','#themeButtonFont'].forEach(sel=>{
@@ -737,7 +737,11 @@ window.adminUserSaveControls=async()=>{
     await openAdminUser(id);
   }catch(err){showMsg($('#adminUserMsg'),err.message,'error');}
 };
-$('#adminUserBackBtn').onclick=async()=>{await loadAdmin();await showView('admin');};
+// Back from the per-user page: both the top and the bottom buttons do
+// the same thing — back to the Users list of the Admin Dashboard. The
+// per-user page used to have only one back button at the very top, so
+// after scrolling down to the links/activity there was no way back.
+$$('.adminUserBackBtn').forEach(b=>b.onclick=async()=>{adminSection='users';await loadAdmin();await showView('admin');});
 // Create User (admin only): the form posts to POST /api/admin/users.
 $('#createUserBtn').onclick=()=>{hideMsg($('#createUserMsg'));$('#createUserForm').reset();openModal('createUserModal');};
 $('#createUserForm').onsubmit=async e=>{
