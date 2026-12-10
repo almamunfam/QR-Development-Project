@@ -59,6 +59,7 @@ async function loadMe(){
     }
     $('#adminTab').classList.add('hidden');
     await loadFolders();await loadLinks();await loadTrash();
+    loadCreateDesign(); // last inline QR design (shared 'qrDesign' key)
     // Normal users land on Home (Our Services) after login.
     await showView('home');
   }catch{$('#authView').classList.remove('hidden');$('#dashView').classList.add('hidden');}
@@ -72,6 +73,7 @@ function showView(v){
   if(v==='my')return loadLinks();
   if(v==='trash')return loadTrash();
   if(v==='admin')return loadAdmin();
+  if(v==='create')scheduleCreatePreview();
   return Promise.resolve();
 }
 $$('.main-tabs .tab').forEach(b=>b.onclick=()=>showView(b.dataset.view));
@@ -154,12 +156,98 @@ $('#folderDownload').onchange=e=>{
 // ---- Create single ----
 $('#createForm').onsubmit=async e=>{
   e.preventDefault();const fd=new FormData(e.target);
+  // The inline QR design below the form goes with the link: an invalid
+  // custom size/border blocks the create (never silently ignored).
+  const design=readCreateDesign();
+  if(design.error){showMsg($('#formMsg'),design.error,'error');showMsg($('#createDesignMsg'),design.error,'error');return;}
+  hideMsg($('#createDesignMsg'));
   try{
-    const d=await api('/api/links',{method:'POST',body:JSON.stringify(Object.fromEntries(fd))});
+    const body=Object.fromEntries(fd);
+    body.design={size:design.size,dark:design.dark,light:design.light,margin:design.margin,ecc:design.ecc};
+    const d=await api('/api/links',{method:'POST',body:JSON.stringify(body)});
     showMsg($('#formMsg'),'হয়ে গেছে! Short link: '+d.link.shortUrl,'ok');
-    e.target.reset();await loadFolders();await loadLinks();
+    e.target.reset();updateCreatePreview();await loadFolders();await loadLinks();
   }catch(err){showMsg($('#formMsg'),err.message,'error');}
 };
+
+// ---- Inline QR design on the Create view (QR Studio-র মতো) ----
+// Single QR ডাউনলোডে আর ডিজাইন পপআপ খোলে না: লিংক বানানোর সময় এখানে
+// যে ডিজাইন ঠিক করা হয়, সেটাই লিংকের সাথে সেভ হয় আর পরে PNG/SVG
+// ডাউনলোডে সেই ডিজাইনই ব্যবহৃত হয়। পছন্দগুলো 'qrDesign' কী-তে
+// localStorage-এ থাকে — ZIP পপআপ আর Studio-র সাথে শেয়ার করা।
+const CR_PRESETS={
+  classic:{size:1024,dark:'#000000',light:'#ffffff',border:4,ecc:'M'},
+  blue:{size:1024,dark:'#0f3d91',light:'#ffffff',border:4,ecc:'M'},
+  dark:{size:1024,dark:'#ffffff',light:'#111827',border:4,ecc:'M'},
+  green:{size:1024,dark:'#064e3b',light:'#ecfdf5',border:4,ecc:'M'},
+};
+const CR_SIZE_ERROR='QR সাইজ ৬৪ থেকে ২০৪৮ পিক্সেলের মধ্যে হতে হবে। যেমন 160 লিখলে QR হবে 160x160।';
+// Returns {size,dark,light,border,margin,ecc} or {error} — margin is the
+// border in px, the shape the server's parseDesign accepts.
+function readCreateDesign(){
+  let size;
+  if($('#crSize').value==='custom'){
+    size=Number($('#crSizeCustom').value);
+    if(!Number.isInteger(size)||size<64||size>2048)return {error:CR_SIZE_ERROR};
+  }else size=Number($('#crSize').value);
+  const margin=Number($('#crBorder').value)||0;
+  if(!Number.isInteger(margin)||margin<0||margin>50)return {error:'বর্ডার ০ থেকে ৫০ পিক্সেলের মধ্যে হতে হবে।'};
+  if(2*margin>=size)return {error:'বর্ডার সাইজ QR সাইজের অর্ধেকের চেয়ে ছোট হতে হবে।'};
+  return {size,dark:$('#crDark').value,light:$('#crLight').value,border:margin>0,margin,ecc:$('#crEcc').value};
+}
+function syncCreateSizeWrap(){
+  $('#crSizeCustomWrap').classList.toggle('hidden',$('#crSize').value!=='custom');
+}
+function applyCreateDesignToForm(d){
+  const size=Number(d.size)||1024;
+  if(QR_SIZE_PRESETS.includes(size)){$('#crSize').value=String(size);$('#crSizeCustom').value='';}
+  else{$('#crSize').value='custom';$('#crSizeCustom').value=size;}
+  $('#crDark').value=d.dark||'#000000';
+  $('#crLight').value=d.light||'#ffffff';
+  $('#crBorder').value=(d.margin!==undefined?d.margin:(d.border?4:0));
+  $('#crEcc').value=d.ecc||'M';
+  syncCreateSizeWrap();
+}
+function loadCreateDesign(){
+  applyCreateDesignToForm(loadQrDesign());
+}
+function saveCreateDesign(){
+  const d=readCreateDesign();
+  if(d.error)return; // an invalid Custom size/border is never saved
+  saveQrDesign({size:d.size,dark:d.dark,light:d.light,border:d.border,margin:d.margin,ecc:d.ecc});
+}
+$$('.cr-preset').forEach(b=>b.onclick=()=>{
+  const p=CR_PRESETS[b.dataset.preset];if(!p)return;
+  applyCreateDesignToForm({size:p.size,dark:p.dark,light:p.light,margin:p.border,ecc:p.ecc});
+  saveQrDesign({size:p.size,dark:p.dark,light:p.light,border:true,margin:p.border,ecc:p.ecc});
+  scheduleCreatePreview();
+  toast('প্রিসেট লাগানো হয়েছে: '+b.textContent);
+});
+let crPreviewTimer=null;
+function scheduleCreatePreview(){
+  clearTimeout(crPreviewTimer);
+  crPreviewTimer=setTimeout(updateCreatePreview,400);
+}
+// Live preview: renders the DESTINATION url with the chosen design
+// (GET /api/links/preview.png) — creates nothing, counts nothing.
+// The final QR encodes the short link, so its module pattern may differ
+// slightly from this preview; size, colours and border are exact.
+function updateCreatePreview(){
+  const dest=$('#createForm [name="destination"]').value.trim();
+  const img=$('#crPreviewImg');
+  if(!dest){img.classList.add('hidden');img.removeAttribute('src');hideMsg($('#createDesignMsg'));return;}
+  const d=readCreateDesign();
+  if(d.error){showMsg($('#createDesignMsg'),d.error,'error');return;}
+  hideMsg($('#createDesignMsg'));
+  const q=new URLSearchParams({url:dest,size:String(d.size),dark:d.dark,light:d.light,margin:String(d.margin),ecc:d.ecc});
+  img.src='/api/links/preview.png?'+q;
+  img.classList.remove('hidden');
+}
+['crSize','crSizeCustom','crEcc','crDark','crLight','crBorder'].forEach(id=>{
+  const el=document.getElementById(id);
+  if(el){el.addEventListener('input',()=>{syncCreateSizeWrap();saveCreateDesign();scheduleCreatePreview();});el.addEventListener('change',()=>{syncCreateSizeWrap();saveCreateDesign();scheduleCreatePreview();});}
+});
+$('#createForm [name="destination"]').addEventListener('input',scheduleCreatePreview);
 
 // ---- Bulk paste + CSV import ----
 function showBulkResult(el, d){
