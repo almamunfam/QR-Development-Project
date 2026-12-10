@@ -147,6 +147,14 @@ node scripts/create-admin.js mamun204696@gmail.com
 - **ডাউনলোড:** PNG আর JPG সবার জন্য; SVG পেতে Premium/VIP লাগে (আগের প্ল্যানের নিয়ম, `can(user,'svg')`) — Free-র জবাবে `svg: null` আসে। ফাইলের নাম টাইটেল হুবহু যেমন লেখা (শুধু Windows-এ অবৈধ অক্ষর বদলায়) — টাইটেল না দিলে `qr.png` / `qr.jpg` / `qr.svg`।
 - **আলাদা মডিউল:** `src/studio.js` (কনটেন্ট এনকোডিং + দৈনিক ব্যবহারের হিসাব — স্টোরে থাকে, JSON মোডে `data/studio_usage.json`, Postgres মোডে `studio_usage` টেবিল; PNG থেকে JPG বানানো + সব ফরম্যাট একসাথে রেন্ডার করা) আর `src/routes/studio.js` (`POST /api/studio/generate`, `POST /api/studio/bulk`, `POST /api/studio/zip`, `GET /api/studio/usage`) — `src/links.js` আর `src/qr.js` ছোঁয়া হয়নি।
 
+## Dynamic QR — লিংক বানানোর সময় QR ডিজাইন
+
+Create ট্যাবে ("Create your reusable QR") লিংক বানানোর সময়ই QR-এর ডিজাইন ঠিক করা যায় — QR Studio-র মতো ইনলাইন ডিজাইন সেকশন: প্রিসেট (Classic/Blue/Dark/Green), QR সাইজ (512/1024/2048 + Custom ৬৪–২০৪৮ px), QR রং, ব্যাকগ্রাউন্ড রং, বর্ডার (px), Error correction (L/M/Q/H) আর লাইভ প্রিভিউ (`GET /api/links/preview.png` — Destination URL দিয়ে রেন্ডার করে, কিছু বানায় না, লিমিট কমায় না)। পছন্দগুলো localStorage-এ `qrDesign` কী-তে মনে থাকে — ZIP পপআপ আর Studio-র সাথে শেয়ার করা।
+
+- ডিজাইনটা **লিংকের সাথে সেভ হয়** (`design` ফিল্ড: `{size, dark, light, borderPx, ecc}`) — JSON মোডে `links.json`-এ, Postgres মোডে `links.design` JSONB কলামে (পুরনো ডেটাবেজে `ALTER TABLE links ADD COLUMN IF NOT EXISTS design JSONB` দিয়ে কলাম যোগ হয়, আগের সব সারি অক্ষত থাকে)।
+- **Single PNG/SVG ডাউনলোডে আর কোনো ডিজাইন পপআপ খোলে না** — My links-এর PNG/SVG বাটন আর "QR দেখুন" পপআপের ডাউনলোড সরাসরি লিংকের সেভ করা ডিজাইন দিয়ে নামে। সেভ করা ডিজাইন না থাকলে (আগের লিংক, Bulk-এ বানানো লিংক) ডিফল্ট ডিজাইন ব্যবহৃত হয়: 1024 px, কালো QR সাদা ব্যাকগ্রাউন্ডে, 4 px বর্ডার, ECC M।
+- **ZIP ডাউনলোডে (Selected ZIP, Download All ZIP PNG/SVG) আগের মতোই আগে QR ডিজাইন পপআপ আসে** — শুধু ZIP-এর সময়ই পপআপ দেখাবে। লিংক এডিট করলে সেভ করা ডিজাইন অপরিবর্তিত থাকে। Free প্ল্যানের SVG নিয়ম আগের মতোই (সার্ভার 403 দেয়)।
+
 ## ডেটাবেজ (Postgres — Neon)
 
 ডেটা দুইভাবে থাকতে পারে — অ্যাপের বাকি অংশ জানে না কোনটা চলছে:
