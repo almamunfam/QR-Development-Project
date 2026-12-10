@@ -81,6 +81,15 @@ function rowToLink(r) {
     trash: bool(r.trash), availability: r.availability || 'Available',
     createdAt: fromTs(r.created_at), updatedAt: fromTs(r.updated_at),
   };
+  // design is JSONB: pg returns it as an object, pg-mem may return a
+  // string — accept both. A missing/corrupt value is simply dropped;
+  // downloads then fall back to the defaults.
+  if (r.design !== undefined && r.design !== null) {
+    try {
+      const d = typeof r.design === 'string' ? JSON.parse(r.design) : r.design;
+      if (d && typeof d === 'object') l.design = d;
+    } catch { /* ignore — no saved design */ }
+  }
   const del = fromTs(r.deleted_at);
   if (del) l.deletedAt = del;
   return l;
@@ -88,10 +97,12 @@ function rowToLink(r) {
 function linkToRow(l) {
   return [l.id, l.userId, l.label || '', l.destination || '', l.alias,
     l.folder || '', l.scans || 0, bool(l.trash),
-    l.availability || 'Available', toTs(l.createdAt), toTs(l.updatedAt),
+    l.availability || 'Available',
+    l.design ? JSON.stringify(l.design) : null,
+    toTs(l.createdAt), toTs(l.updatedAt),
     toTs(l.deletedAt)];
 }
-const LINK_COLS = ['id', 'user_id', 'label', 'destination', 'alias', 'folder', 'scans', 'trash', 'availability', 'created_at', 'updated_at', 'deleted_at'];
+const LINK_COLS = ['id', 'user_id', 'label', 'destination', 'alias', 'folder', 'scans', 'trash', 'availability', 'design', 'created_at', 'updated_at', 'deleted_at'];
 
 function rowToFolder(r) {
   const f = {
@@ -299,7 +310,10 @@ async function persistLinks() {
   await inTransaction(async (c) => {
     for (const l of data) {
       if (!oldById.has(l.id)) {
-        await c.query(`INSERT INTO links (${LINK_COLS.join(',')}) VALUES (${LINK_COLS.map((_, i) => `$${i + 1}`).join(',')})`, linkToRow(l));
+        // The design value is a JSON string: cast it to jsonb (same as
+        // the settings row does) so Postgres stores it as JSONB, not text.
+        const placeholders = LINK_COLS.map((col, i) => col === 'design' ? `$${i + 1}::jsonb` : `$${i + 1}`).join(',');
+        await c.query(`INSERT INTO links (${LINK_COLS.join(',')}) VALUES (${placeholders})`, linkToRow(l));
       }
     }
     for (const id of oldById.keys()) {
@@ -317,6 +331,12 @@ async function persistLinks() {
       if ((l.folder || '') !== (old.folder || '')) push('folder', l.folder || '');
       if (bool(l.trash) !== bool(old.trash)) push('trash', bool(l.trash));
       if ((l.availability || 'Available') !== (old.availability || 'Available')) push('availability', l.availability || 'Available');
+      // The saved QR design (inline Create-view design). Compared as JSON
+      // text so key order never matters; NULL when the link has none.
+      if (JSON.stringify(l.design || null) !== JSON.stringify(old.design || null)) {
+        vals.push(l.design ? JSON.stringify(l.design) : null);
+        sets.push(`design = $${vals.length}::jsonb`);
+      }
       if (fromTs(l.createdAt) !== fromTs(old.createdAt)) push('created_at', toTs(l.createdAt));
       if (fromTs(l.updatedAt) !== fromTs(old.updatedAt)) push('updated_at', toTs(l.updatedAt));
       if (fromTs(l.deletedAt) !== fromTs(old.deletedAt)) push('deleted_at', toTs(l.deletedAt));
