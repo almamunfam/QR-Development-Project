@@ -1,4 +1,4 @@
-// TP Publication QR Tools — v2 (modular)
+// QR Generator — v2 (modular)
 // Thin entry point only: loads config, mounts routers, serves public/, starts.
 // To add a future feature: add src/<feature>.js + src/routes/<feature>.js
 // and mount its router below. Do NOT edit src/links.js (the QR core).
@@ -47,5 +47,5 @@ app.get('/', (req, res) => res.sendFile(require('path').join(config.PUBLIC_DIR, 
     process.exit(1);
   }
   require('./src/auth').bootstrapAdminFromEnv().catch(e => console.error('admin bootstrap error', e.message));
-  app.listen(config.PORT, () => console.log(`TP Publication QR Tools v2 চলছে: http://localhost:${config.PORT}`));
+  app.listen(config.PORT, () => console.log(`QR Generator v2 চলছে: http://localhost:${config.PORT}`));
 })();
