@@ -28,12 +28,12 @@ function fontStack(key) {
 }
 
 const DEFAULT_SETTINGS = {
-  // Theme colours (current dark-teal look).
-  accentColor: '#14b8a6',
-  backgroundColor: '#0f1115',
-  cardColor: '#1a1d23',
-  textColor: '#f1f3f5',
-  mutedColor: '#9aa3af',
+  // Theme colours (portfolio palette: deep navy + indigo/violet/sky).
+  accentColor: '#6366f1',
+  backgroundColor: '#090d16',
+  cardColor: '#161f33',
+  textColor: '#f8fafc',
+  mutedColor: '#a8b3c7',
   // Headings.
   headingFontFamily: 'system',
   headingFontSize: 22,
@@ -44,11 +44,11 @@ const DEFAULT_SETTINGS = {
   bodyFontSize: 15,
   bodyLineHeight: 1.5,
   // Buttons.
-  buttonBackgroundColor: '#2dd4bf',
-  buttonTextColor: '#062a26',
+  buttonBackgroundColor: '#4f46e5',
+  buttonTextColor: '#ffffff',
   buttonFontSize: 14,
   buttonFontFamily: 'system',
-  buttonBorderRadius: 10,
+  buttonBorderRadius: 12,
 };
 
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
