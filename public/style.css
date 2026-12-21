@@ -408,6 +408,19 @@ details summary{cursor:pointer;font-weight:600}
 .app-strip p{margin:0;font-size:13.5px}
 .app-strip .btn{min-height:46px;padding:11px 20px}
 
+/* ---- In-app update banner (Android app shell only) ---- */
+.app-update-banner{
+  position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:40;
+  display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;
+  padding:12px 14px;border-radius:16px;
+  border:1px solid rgba(99,102,241,.55);
+  background:linear-gradient(135deg,rgba(79,70,229,.92),rgba(124,58,237,.92));
+  color:#fff;font-weight:600;box-shadow:0 16px 40px rgba(0,0,0,.5);
+  animation:sheet-in .22s ease;
+}
+.app-update-banner .btn{min-height:40px;padding:8px 14px}
+.app-update-banner .btn-primary{background:#fff;color:#4F46E5;box-shadow:none}
+
 /* ---- scrollbars (desktop nicety) ---- */
 ::-webkit-scrollbar{width:10px;height:10px}
 ::-webkit-scrollbar-track{background:transparent}
