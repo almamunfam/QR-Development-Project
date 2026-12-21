@@ -892,3 +892,27 @@ $('#requestPlanBtn').onclick=async()=>{
 // then the current user — so the login page itself already shows the
 // admin's chosen theme.
 loadThemeSettings().finally(()=>loadMe());
+
+// Android app shell: the APK loads this site with ?appv=N (its
+// versionCode). Inside the app, hide the "download the app" strips and
+// offer an update banner when a newer APK is published.
+(function(){
+  const appv = new URLSearchParams(location.search).get('appv');
+  if(!appv) return;
+  document.querySelectorAll('.app-strip').forEach(el=>el.classList.add('hidden'));
+  const mine = parseInt(appv, 10) || 0;
+  fetch('/api/app-version').then(r=>r.json()).then(d=>{
+    if(!d || !d.ok || !(d.versionCode > mine)) return;
+    if(localStorage.getItem('qrAppUpdateDismissed') === String(d.versionCode)) return;
+    const bar = document.createElement('div');
+    bar.className = 'app-update-banner';
+    bar.innerHTML = '<span>নতুন আপডেট এসেছে (v' + d.versionName + ')</span>'
+      + '<a class="btn btn-primary" href="/download/qr-generator.apk" download>আপডেট ডাউনলোড</a>'
+      + '<button class="btn btn-ghost" type="button" aria-label="বন্ধ করুন">✕</button>';
+    bar.querySelector('button').onclick = () => {
+      localStorage.setItem('qrAppUpdateDismissed', String(d.versionCode));
+      bar.remove();
+    };
+    document.body.appendChild(bar);
+  }).catch(()=>{});
+})();
