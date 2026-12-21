@@ -1,6 +1,6 @@
-# TP Publication QR Tools — QR Development Project (v2, modular)
+# QR Generator — QR Development Project (v2, modular)
 
-লগইনসহ TP Publication QR Tools। Favorite Web-এর Dynamic QR & Links-এর মতো — শুধু QR ম্যানেজমেন্ট অংশটুকু।
+লগইনসহ QR Generator। Favorite Web-এর Dynamic QR & Links-এর মতো — শুধু QR ম্যানেজমেন্ট অংশটুকু।
 
 **মূল ধারণা:** একটাই QR, ডেস্টিনেশন বদলানো যায়। প্রতিটি QR একটি ছোট লিংকের (`/r/<alias>`) দিকে যায়। পরে ওই লিংকের আসল ঠিকানা বদলে দিলে QR আবার ছাপাতে হয় না। স্ক্যান করলে কাউন্ট বাড়ে।
 
@@ -112,7 +112,7 @@ QR-Development-Project/
    npm install
    npm start
    ```
-   দেখবেন: `TP Publication QR Tools v2 চলছে: http://localhost:3000`
+   দেখবেন: `QR Generator v2 চলছে: http://localhost:3000`
 ৪. ব্রাউজারে যান: http://localhost:3000
 ৫. **নতুন অ্যাকাউন্ট** ট্যাবে সাইনআপ করুন (ইমেইল + পাসওয়ার্ড, কমপক্ষে ৬ অক্ষর)। নতুন অ্যাকাউন্ট Free প্ল্যানে শুরু হয়।
 ৬. Create ট্যাবে প্রথম লিংক বানান, যেমন লেবেল `অধ্যায় ১`, Destination `https://example.com/ch1`। Short link খুললে আসল ঠিকানায় যাবে, স্ক্যান ১ বাড়বে।
