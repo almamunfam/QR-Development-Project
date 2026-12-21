@@ -34,7 +34,7 @@ app.use('/r', require('./src/routes/redirect'));
 // Android app update check: the app shell loads the site with ?appv=N
 // (its versionCode) and compares against this. Bump versionCode here
 // whenever a new APK is published to public/download/qr-generator.apk.
-app.get('/api/app-version', (req, res) => res.json({ ok: true, versionCode: 3, versionName: '1.2', apk: '/download/qr-generator.apk' }));
+app.get('/api/app-version', (req, res) => res.json({ ok: true, versionCode: 4, versionName: '1.3', apk: '/download/qr-generator.apk' }));
 app.get('/', (req, res) => res.sendFile(require('path').join(config.PUBLIC_DIR, 'index.html')));
 
 // Boot: load the store first (in Postgres mode this creates the schema
