@@ -28,9 +28,9 @@
     <noscript><p>এই সাইট ব্যবহার করতে JavaScript চালু করুন।</p></noscript>
   </div>
 
-  <!-- PUBLIC HOME PAGE — shown when logged out (replaces the bare login
-       form as the first screen). The login/signup form lives in the
-       #authCard section below; the tool cards scroll to it. -->
+  <!-- PUBLIC HOME PAGE — shown when logged out. The login/signup form
+       is NOT on this page: clicking লগইন / নতুন অ্যাকাউন্ট (header, hero,
+       or a tool card) opens the separate #loginView page. -->
   <section id="authView" class="hidden">
     <div class="public-hero">
       <p class="hero-eyebrow">TP Publication QR Tools</p>
@@ -57,6 +57,13 @@
       </div>
     </div>
 
+    <p class="public-footer muted small">TP Publication QR Tools</p>
+  </section>
+
+  <!-- LOGIN PAGE — separate page shown only after the user clicks
+       লগইন / নতুন অ্যাকাউন্ট on the public home page. -->
+  <section id="loginView" class="hidden">
+    <button class="btn" type="button" onclick="goPublic()" style="margin-bottom:12px">← হোমে ফিরুন</button>
     <section id="authCard" class="card auth-card">
       <h2 class="public-h2">লগইন / নতুন অ্যাকাউন্ট</h2>
       <div class="tabs">
@@ -71,8 +78,6 @@
         <button class="btn btn-primary" type="submit" id="authSubmit">লগইন করুন</button>
       </form>
     </section>
-
-    <p class="public-footer muted small">TP Publication QR Tools</p>
   </section>
 
   <section id="dashView" class="hidden">
@@ -93,7 +98,7 @@
     <!-- HOME — Our Services: the landing page after login (normal users).
          Exactly 2 tool cards: Dynamic QR Manager and QR Studio. -->
     <div id="view-home" class="card view">
-      <h2>আমাদের সার্ভিস</h2>
+      <h2>আমাদের QR টুল</h2>
       <p class="muted">TP Publication QR Tools-এর দুটো টুল — যেটা দরকার, সেটা বেছে নিন।</p>
       <div class="service-cards">
         <div class="card service-card">
