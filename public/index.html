@@ -2,13 +2,14 @@
 <html lang="bn">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#090D16">
 <title>QR Generator</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="topbar">
-  <button class="brand" id="brandHomeBtn" type="button" title="ড্যাশবোর্ডে ফিরুন">📱 QR Generator</button>
+  <button class="brand" id="brandHomeBtn" type="button" title="ড্যাশবোর্ডে ফিরুন">📱 <span class="brand-grad">QR Generator</span></button>
   <div id="guestBox" class="hidden">
     <button class="btn btn-primary" type="button" onclick="goLogin()">লগইন</button>
   </div>
@@ -46,12 +47,12 @@
     <p class="muted">যেটা দরকার, সেটা বেছে নিন — লগইন করলেই ব্যবহার করা যাবে।</p>
     <div class="service-cards">
       <div class="card service-card">
-        <h3>📱 Dynamic QR Manager</h3>
+        <h3><span class="icon-chip">📱</span> Dynamic QR Manager</h3>
         <p class="muted">ডাইনামিক QR ও শর্ট লিংক বানান — ছাপানোর পরেও ডেস্টিনেশন বদলানো যায়, আর কতবার স্ক্যান হয়েছে তাও দেখা যায়।</p>
         <button class="btn btn-primary" type="button" onclick="goLogin()">লগইন করে ব্যবহার করুন</button>
       </div>
       <div class="card service-card">
-        <h3>✨ QR Studio</h3>
+        <h3><span class="icon-chip">✨</span> QR Studio</h3>
         <p class="muted">সাধারণ (স্ট্যাটিক) QR বানান — URL বা লেখা থেকে, নিজের রং-সাইজ-বর্ডার দিয়ে। Free-তে দিনে ১০টি, Premium/VIP-এ আনলিমিটেড।</p>
         <button class="btn btn-primary" type="button" onclick="goLogin()">লগইন করে ব্যবহার করুন</button>
       </div>
@@ -102,12 +103,12 @@
       <p class="muted">QR Generator-এর দুটো টুল — যেটা দরকার, সেটা বেছে নিন।</p>
       <div class="service-cards">
         <div class="card service-card">
-          <h3>📱 Dynamic QR Manager</h3>
+          <h3><span class="icon-chip">📱</span> Dynamic QR Manager</h3>
           <p class="muted">ডাইনামিক QR ও শর্ট লিংক বানান — ছাপানোর পরেও ডেস্টিনেশন বদলানো যায়, আর কতবার স্ক্যান হয়েছে তাও দেখা যায়।</p>
           <button class="btn btn-primary" type="button" onclick="showView('my')">My links-এ যান</button>
         </div>
         <div class="card service-card">
-          <h3>✨ QR Studio</h3>
+          <h3><span class="icon-chip">✨</span> QR Studio</h3>
           <p class="muted">সাধারণ (স্ট্যাটিক) QR বানান — URL বা লেখা থেকে, নিজের রং-সাইজ-বর্ডার দিয়ে। Free-তে দিনে ১০টি, Premium/VIP-এ আনলিমিটেড।</p>
           <!-- Separate page (studio.html), not a tab/view: Studio never
                shares a section with Dynamic QR. -->
@@ -167,11 +168,11 @@
         <form id="themeForm">
           <h3>থিমের রং</h3>
           <div class="grid2">
-            <label>Theme / Accent রং <input type="color" id="themeAccentColor" value="#14b8a6"></label>
-            <label>ব্যাকগ্রাউন্ড রং <input type="color" id="themeBackgroundColor" value="#0f1115"></label>
-            <label>কার্ডের রং <input type="color" id="themeCardColor" value="#1a1d23"></label>
-            <label>লেখার রং <input type="color" id="themeTextColor" value="#f1f3f5"></label>
-            <label>হালকা লেখার রং (muted) <input type="color" id="themeMutedColor" value="#9aa3af"></label>
+            <label>Theme / Accent রং <input type="color" id="themeAccentColor" value="#6366f1"></label>
+            <label>ব্যাকগ্রাউন্ড রং <input type="color" id="themeBackgroundColor" value="#090d16"></label>
+            <label>কার্ডের রং <input type="color" id="themeCardColor" value="#161f33"></label>
+            <label>লেখার রং <input type="color" id="themeTextColor" value="#f8fafc"></label>
+            <label>হালকা লেখার রং (muted) <input type="color" id="themeMutedColor" value="#a8b3c7"></label>
           </div>
           <p class="muted small">তাড়াতাড়ি বেছে নিন:</p>
           <div class="theme-swatches" id="themeSwatches"></div>
@@ -201,8 +202,8 @@
           </div>
           <h3>বাটন</h3>
           <div class="grid2">
-            <label>বাটনের রং <input type="color" id="themeButtonBg" value="#2dd4bf"></label>
-            <label>বাটনের লেখার রং <input type="color" id="themeButtonText" value="#062a26"></label>
+            <label>বাটনের রং <input type="color" id="themeButtonBg" value="#4f46e5"></label>
+            <label>বাটনের লেখার রং <input type="color" id="themeButtonText" value="#ffffff"></label>
             <label>বাটন ফন্ট <select id="themeButtonFont"></select></label>
             <label>বাটন ফন্ট সাইজ (px) <input type="number" id="themeButtonSize" min="12" max="24" step="1" value="14"></label>
             <label>বাটনের গোল কোণ (px) <input type="number" id="themeButtonRadius" min="0" max="24" step="1" value="10"></label>
