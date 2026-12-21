@@ -2,7 +2,8 @@
 <html lang="bn">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#090D16">
 <title>QR Studio — QR Generator</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -11,7 +12,7 @@
   <!-- Separate page: the logo goes back to the home page (/), never to a
        Dynamic QR view. Studio has its own session/state — nothing made
        here ever touches the Dynamic QR links. -->
-  <button class="brand" id="brandHomeBtn" type="button" title="হোম পেজে ফিরুন">📱 QR Generator</button>
+  <button class="brand" id="brandHomeBtn" type="button" title="হোম পেজে ফিরুন">📱 <span class="brand-grad">QR Generator</span></button>
   <div id="userBox" class="hidden">
     <span id="userEmail"></span>
     <button id="logoutBtn" class="btn btn-ghost">লগআউট</button>
