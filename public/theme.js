@@ -7,7 +7,7 @@
 // user. Defaults match the dark-teal look, so nothing changes visually
 // until the admin saves a new theme.
 let currentTheme = null;
-const THEME_DEFAULTS = { accentColor:'#14b8a6', backgroundColor:'#0f1115', cardColor:'#1a1d23', textColor:'#f1f3f5', mutedColor:'#9aa3af', headingFontFamily:'system', headingFontSize:22, headingFontWeight:700, headingFontStyle:'normal', bodyFontFamily:'system', bodyFontSize:15, bodyLineHeight:1.5, buttonBackgroundColor:'#2dd4bf', buttonTextColor:'#062a26', buttonFontSize:14, buttonFontFamily:'system', buttonBorderRadius:10 };
+const THEME_DEFAULTS = { accentColor:'#6366f1', backgroundColor:'#090d16', cardColor:'#161f33', textColor:'#f8fafc', mutedColor:'#a8b3c7', headingFontFamily:'system', headingFontSize:22, headingFontWeight:700, headingFontStyle:'normal', bodyFontFamily:'system', bodyFontSize:15, bodyLineHeight:1.5, buttonBackgroundColor:'#4f46e5', buttonTextColor:'#ffffff', buttonFontSize:14, buttonFontFamily:'system', buttonBorderRadius:12 };
 const THEME_FONT_STACKS = { system:'system-ui,-apple-system,"Segoe UI",sans-serif', arial:'Arial,Helvetica,sans-serif', verdana:'Verdana,Geneva,sans-serif', georgia:'Georgia,"Times New Roman",serif', times:'"Times New Roman",Times,serif', courier:'"Courier New",Courier,monospace', tahoma:'Tahoma,Geneva,sans-serif' };
 const THEME_FONT_LABELS = { system:'System (ডিফল্ট)', arial:'Arial', verdana:'Verdana', georgia:'Georgia (serif)', times:'Times New Roman (serif)', courier:'Courier New (monospace)', tahoma:'Tahoma' };
 function applyTheme(s){
