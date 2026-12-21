@@ -1,4 +1,4 @@
-// TP Publication QR Tools v2 — frontend (tabs, folders, trash, bulk, CSV import, plans)
+// QR Generator v2 — frontend (tabs, folders, trash, bulk, CSV import, plans)
 const $ = s => document.querySelector(s);
 const $$ = s => document.querySelectorAll(s);
 let mode = 'login', view = 'home', inTrashView = false;
@@ -36,7 +36,7 @@ $('#authForm').onsubmit=async e=>{
   catch(err){showMsg($('#authMsg'),err.message,'error');}
 };
 $('#logoutBtn').onclick=async()=>{await fetch('/api/auth/logout',{method:'POST'});location.reload();};
-// Logo = home button: clicking "TP Publication QR Tools" in the top bar goes
+// Logo = home button: clicking "QR Generator" in the top bar goes
 // back to the dashboard — Admin Dashboard (Overview) for admins, the Home /
 // Our Services page for normal users. Does nothing on the login screen
 // (no dashboard yet).
